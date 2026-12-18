@@ -45,6 +45,40 @@ interface AnswerRecord {
   isCorrect?: boolean;
 }
 
+interface ResultGroupStat {
+  section: string;
+  module: number;
+  total: number;
+  correct: number;
+  wrong: number;
+  omitted: number;
+  accuracy: number;
+}
+
+interface ResultSkillStat {
+  domain: string;
+  skill: string;
+  correct: number;
+  wrong: number;
+  omitted: number;
+  total: number;
+  accuracy: number;
+}
+
+interface ResultDifficultyStat {
+  difficulty: string;
+  correct: number;
+  wrong: number;
+  omitted: number;
+  total: number;
+}
+
+interface ResultInsights {
+  groups?: ResultGroupStat[];
+  skillPerformance?: ResultSkillStat[];
+  difficultyBreakdown?: ResultDifficultyStat[];
+}
+
 interface ResultDetail {
   _id: string;
   testId?: {
@@ -68,6 +102,18 @@ interface ResultDetail {
   sectionalModule?: number;
   date?: string;
   createdAt?: string;
+  insights?: ResultInsights;
+}
+
+function StatBar({ value, color }: { value: number; color: string }) {
+  return (
+    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-ink-fg/[0.08]">
+      <div
+        className="h-full rounded-full transition-all duration-500"
+        style={{ width: `${Math.min(100, Math.max(value, value > 0 ? 5 : 0))}%`, backgroundColor: color }}
+      />
+    </div>
+  );
 }
 
 export default function ResultDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -140,6 +186,62 @@ export default function ResultDetailPage({ params }: { params: Promise<{ id: str
     selectedAnswerIndex !== null && answers[selectedAnswerIndex]
       ? answers[selectedAnswerIndex]
       : null;
+
+  const insights = result.insights;
+  const insightGroups = insights?.groups ?? [];
+  const hasInsights = insightGroups.length > 0;
+  const skillStats = insights?.skillPerformance ?? [];
+  const difficultyStats = insights?.difficultyBreakdown ?? [];
+
+  const normalizeSection = (section?: string) =>
+    (section || "").toLowerCase().includes("math") ? "Math" : "Reading and Writing";
+
+  const flatIndexByQuestionId = new Map<string, number>();
+  answers.forEach((answer, index) => {
+    const qid = answer.questionId?._id;
+    if (qid && !flatIndexByQuestionId.has(qid)) {
+      flatIndexByQuestionId.set(qid, index);
+    }
+  });
+
+  const answerGroups = insightGroups.map((group) => ({
+    group,
+    items: answers
+      .map((answer, index) => ({ answer, index }))
+      .filter(
+        ({ answer }) =>
+          normalizeSection(answer.questionId?.section) === group.section &&
+          answer.questionId?.module === group.module
+      ),
+  }));
+
+  const renderAnswerButton = (answer: AnswerRecord, index: number) => {
+    const isCorrect = answer.isCorrect;
+    const isOmitted = !answer.userAnswer;
+
+    const buttonStyle = isCorrect
+      ? "border-[#b2e5ce] bg-[#e8f7f0] text-[#166e4b] hover:bg-[#1f9d6b] hover:text-white"
+      : isOmitted
+      ? "border-border bg-paper-bg text-ink-muted hover:border-border-strong hover:text-ink-fg"
+      : "border-[#f8c4b4] bg-[#fdede8] text-[#ab3d19] hover:bg-[#e0592f] hover:text-white";
+
+    return (
+      <button
+        key={answer.questionId?._id || index}
+        type="button"
+        onClick={() => {
+          setSelectedAnswerIndex(index);
+          setReviewDialogOpen(true);
+        }}
+        className={`h-10 rounded-[var(--ui-radius-sm)] border font-display font-bold text-xs flex flex-col items-center justify-center transition-all duration-150 workbook-press ${buttonStyle}`}
+        aria-label={`Question ${index + 1}: ${
+          isCorrect ? "Correct" : isOmitted ? "Omitted" : "Incorrect"
+        }`}
+      >
+        <span>{index + 1}</span>
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -313,43 +415,123 @@ export default function ResultDetailPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">
-          {answers.length === 0 ? (
+          {answers.length === 0 && !hasInsights ? (
             <p className="text-xs text-ink-muted text-center py-6">
               No individual question answers recorded for this attempt.
             </p>
+          ) : hasInsights ? (
+            <div className="space-y-6">
+              {answerGroups.map(({ group, items }) => (
+                <div
+                  key={`${group.section}-${group.module}`}
+                  className="rounded-[var(--ui-radius-sm)] border border-border bg-surface-white p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-border">
+                    <div>
+                      <h3 className="font-display text-sm font-black text-ink-fg">
+                        {group.section} · Module {group.module}
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-ink-muted font-semibold">
+                        {group.correct} correct · {group.wrong} wrong · {group.omitted} omitted
+                      </p>
+                    </div>
+                    <Badge variant="muted">{group.accuracy}% accuracy</Badge>
+                  </div>
+                  {items.length > 0 ? (
+                    <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2.5">
+                      {items.map(({ answer, index }) => {
+                        const flatIndex =
+                          flatIndexByQuestionId.get(answer.questionId?._id) ?? index;
+                        return renderAnswerButton(answer, flatIndex);
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-ink-muted">
+                      No recorded answer rows in this group; omitted questions are counted in the totals above.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2.5">
-              {answers.map((answer, index) => {
-                const isCorrect = answer.isCorrect;
-                const isOmitted = !answer.userAnswer;
-
-                const buttonStyle = isCorrect
-                  ? "border-[#b2e5ce] bg-[#e8f7f0] text-[#166e4b] hover:bg-[#1f9d6b] hover:text-white"
-                  : isOmitted
-                  ? "border-border bg-paper-bg text-ink-muted hover:border-border-strong hover:text-ink-fg"
-                  : "border-[#f8c4b4] bg-[#fdede8] text-[#ab3d19] hover:bg-[#e0592f] hover:text-white";
-
-                return (
-                  <button
-                    key={answer.questionId?._id || index}
-                    type="button"
-                    onClick={() => {
-                      setSelectedAnswerIndex(index);
-                      setReviewDialogOpen(true);
-                    }}
-                    className={`h-10 rounded-[var(--ui-radius-sm)] border font-display font-bold text-xs flex flex-col items-center justify-center transition-all duration-150 workbook-press ${buttonStyle}`}
-                    aria-label={`Question ${index + 1}: ${
-                      isCorrect ? "Correct" : isOmitted ? "Omitted" : "Incorrect"
-                    }`}
-                  >
-                    <span>{index + 1}</span>
-                  </button>
-                );
-              })}
+              {answers.map((answer, index) => renderAnswerButton(answer, index))}
             </div>
           )}
         </div>
       </section>
+
+      {/* Skill Performance in This Test */}
+      {insights && (
+        <section className="workbook-panel overflow-hidden">
+          <div className="border-b border-border-strong bg-paper-bg px-5 py-4">
+            <h2 className="font-display text-xl font-black tracking-tight text-ink-fg">
+              Skill Performance in This Test
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Section-aware accuracy breakdown per skill, including omitted questions
+            </p>
+          </div>
+          <div className="p-5 bg-surface-white">
+            {skillStats.length > 0 ? (
+              <div className="space-y-4">
+                {skillStats.map((item, idx) => (
+                  <div key={`${item.domain}-${item.skill}-${idx}`} className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xs font-bold text-ink-fg truncate">
+                          {item.skill}
+                        </span>
+                        <Badge variant="muted">{item.domain}</Badge>
+                      </div>
+                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                        {item.correct} correct · {item.wrong} wrong · {item.omitted} omitted · {item.accuracy}%
+                      </span>
+                    </div>
+                    <StatBar
+                      value={item.accuracy}
+                      color={
+                        item.accuracy >= 75
+                          ? "var(--color-success)"
+                          : item.accuracy >= 50
+                          ? "var(--color-brand)"
+                          : "var(--color-danger)"
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-6 text-center text-xs text-ink-muted">
+                No skill metadata recorded for this attempt.
+              </div>
+            )}
+
+            {difficultyStats.length > 0 && (
+              <div className="mt-6 pt-5 border-t border-border">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-3">
+                  Difficulty Breakdown
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {difficultyStats.map((row) => (
+                    <div
+                      key={row.difficulty}
+                      className="p-3 rounded-[var(--ui-radius-sm)] border border-border bg-paper-bg flex items-center justify-between"
+                    >
+                      <span className="text-xs font-bold capitalize text-ink-fg">
+                        {row.difficulty}
+                      </span>
+                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                        {row.correct}/{row.wrong}/{row.omitted} of {row.total}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Question Detail Review Modal */}
       <ModalDialog

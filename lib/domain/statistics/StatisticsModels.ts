@@ -1,3 +1,5 @@
+import type { MasteryBlock } from "./SkillMastery";
+
 export interface ScoreTrendPoint {
     attemptId: string;
     testTitle: string;
@@ -42,6 +44,65 @@ export interface SkillPerformance {
     questionsAnswered: number;
 }
 
+export interface CategoryStat {
+    label: string;
+    section?: string;
+    domain?: string;
+    correct: number;
+    wrong: number;
+    omitted: number;
+    total: number;
+    accuracy: number;
+}
+
+export interface AnalyticsTotals {
+    answered: number;
+    correct: number;
+    wrong: number;
+    omitted: number;
+    totalQuestions: number;
+    accuracy: number;
+}
+
+export interface StudyHourCell {
+    dow: number;
+    hour: number;
+    count: number;
+}
+
+export interface WeeklyTrendPoint {
+    week: string;
+    total: number;
+    correct: number;
+    wrong: number;
+    omitted: number;
+    accuracy: number;
+}
+
+export interface ScoreBucket {
+    label: string;
+    min: number;
+    max: number;
+    count: number;
+}
+
+export interface WeakSkillRow {
+    section: string;
+    domain: string;
+    skill: string;
+    total: number;
+    correct: number;
+    wrong: number;
+    omitted: number;
+}
+
+export interface DifficultyMissRow {
+    difficulty: string;
+    total: number;
+    wrong: number;
+    omitted: number;
+}
+
 export interface StatisticsSnapshot {
     totalTestsTaken: number;
     totalFullLengthTaken: number;
@@ -58,4 +119,15 @@ export interface StatisticsSnapshot {
     strongestSkills: SkillPerformance[];
     weakestSkills: SkillPerformance[];
     activityHeatmap: ActivityHeatmapItem[];
+    totals: AnalyticsTotals;
+    byDomain: CategoryStat[];
+    bySkill: CategoryStat[];
+    byDifficulty: CategoryStat[];
+    studyHeatmap: StudyHourCell[];
+    avgPerDay: number;
+    weeklyTrend: WeeklyTrendPoint[];
+    scoreDistribution: ScoreBucket[];
+    weakSkills: WeakSkillRow[];
+    difficultyMisses: DifficultyMissRow[];
+    mastery: MasteryBlock;
 }

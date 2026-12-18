@@ -28,6 +28,11 @@ export class GetResultDetailController extends BaseController {
 
         const isAdmin = session.user.role === "admin";
         const detail = await this.resultService.getResultById(attemptId, session.user.id, isAdmin);
+        const insights = await this.resultService.getResultInsights(
+            attemptId,
+            session.user.id,
+            isAdmin
+        );
 
         const questionMap = new Map<string, unknown>();
         for (const q of detail.questions) {
@@ -80,6 +85,7 @@ export class GetResultDetailController extends BaseController {
                 answers: enrichedAnswers,
                 date: detail.attempt.submittedAt || detail.attempt.startedAt,
                 createdAt: detail.attempt.startedAt,
+                insights,
             },
         };
     }
