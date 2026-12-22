@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useSession } from "next-auth/react";
 import {
   Sparkles,
   BookOpen,
@@ -13,6 +14,7 @@ import {
   X,
   Volume2,
   ArrowRight,
+  Lock,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -41,14 +43,42 @@ interface VocabDeck {
   title: string;
   description?: string;
   isSystem: boolean;
+  ownerId?: string;
   totalCards: number;
   dueCount: number;
 }
 
+function getApiErrorMessage(err: any, fallback: string): string {
+  const data = err?.response?.data;
+  if (typeof data?.error === "string") return data.error;
+  if (typeof data?.error?.message === "string") return data.error.message;
+  if (typeof data?.message === "string") return data.message;
+  return fallback;
+}
+
 export default function VocabPage() {
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "admin";
+  const currentUserId = session?.user?.id;
+
+  const canManageDeck = useCallback(
+    (deck: VocabDeck | null | undefined) => {
+      if (!deck) return false;
+      if (isAdmin) return true;
+      if (deck.isSystem) return false;
+      if (deck.ownerId && currentUserId) {
+        return deck.ownerId === currentUserId;
+      }
+      return true;
+    },
+    [isAdmin, currentUserId]
+  );
+
   const [decks, setDecks] = useState<VocabDeck[]>([]);
   const [totalDueToday, setTotalDueToday] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [vocabError, setVocabError] = useState<string | null>(null);
+  const [cardError, setCardError] = useState<string | null>(null);
 
   // Selected Deck & Cards view
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
@@ -250,6 +280,7 @@ export default function VocabPage() {
     if (!newDeckTitle.trim()) return;
 
     try {
+      setVocabError(null);
       const res = await api.post("/api/vocab/decks", {
         title: newDeckTitle.trim(),
         description: newDeckDescription.trim(),
@@ -262,13 +293,14 @@ export default function VocabPage() {
         setSelectedDeckId(res.data.deck._id);
       }
     } catch (err) {
-      console.error("Failed to create custom deck:", err);
+      setVocabError(getApiErrorMessage(err, "Failed to create custom deck."));
     }
   };
 
   const confirmDeleteDeck = async () => {
     if (!deckToDelete) return;
     try {
+      setVocabError(null);
       await api.delete(`/api/vocab/decks/${deckToDelete}`);
       if (selectedDeckId === deckToDelete) {
         setSelectedDeckId(null);
@@ -276,11 +308,13 @@ export default function VocabPage() {
       setDeckToDelete(null);
       fetchDecks();
     } catch (err) {
-      console.error("Failed to delete deck:", err);
+      setDeckToDelete(null);
+      setVocabError(getApiErrorMessage(err, "Failed to delete deck."));
     }
   };
 
   const handleOpenCardModal = (card?: VocabCard) => {
+    setCardError(null);
     if (card) {
       setEditingCardId(card._id);
       setCardWord(card.word);
@@ -302,6 +336,7 @@ export default function VocabPage() {
     if (!selectedDeckId || !cardWord.trim() || !cardDef.trim()) return;
 
     try {
+      setCardError(null);
       if (editingCardId) {
         await api.put(`/api/vocab/cards/${editingCardId}`, {
           word: cardWord.trim(),
@@ -321,19 +356,26 @@ export default function VocabPage() {
       fetchCardsForDeck(selectedDeckId);
       fetchDecks();
     } catch (err) {
-      console.error("Failed to save card:", err);
+      setCardError(
+        getApiErrorMessage(
+          err,
+          "You do not have permission to edit cards in this deck."
+        )
+      );
     }
   };
 
   const confirmDeleteCard = async () => {
     if (!cardToDelete) return;
     try {
+      setVocabError(null);
       await api.delete(`/api/vocab/cards/${cardToDelete}`);
       if (selectedDeckId) fetchCardsForDeck(selectedDeckId);
       setCardToDelete(null);
       fetchDecks();
     } catch (err) {
-      console.error("Failed to delete card:", err);
+      setCardToDelete(null);
+      setVocabError(getApiErrorMessage(err, "Failed to delete card."));
     }
   };
 
@@ -631,6 +673,20 @@ export default function VocabPage() {
         }
       />
 
+      {vocabError && (
+        <div className="p-3.5 rounded-[var(--ui-radius)] bg-[#fdede8] border border-[#f8c4b4] text-[#ab3d19] text-xs font-semibold flex items-center justify-between gap-3">
+          <span>{vocabError}</span>
+          <button
+            type="button"
+            onClick={() => setVocabError(null)}
+            className="p-1 rounded hover:bg-[#f8c4b4]/40 transition-colors"
+            aria-label="Dismiss error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Decks Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -742,17 +798,25 @@ export default function VocabPage() {
       </div>
 
       {/* Selected Deck Detail & Cards Table */}
-      {selectedDeck && (
+      {selectedDeck && (() => {
+        const canEditSelectedDeck = canManageDeck(selectedDeck);
+        return (
         <div className="workbook-panel p-5 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-lg sm:text-xl font-bold text-ink-fg font-display">
                   {selectedDeck.title}
                 </h2>
                 <Badge variant="muted">{cards.length} Cards</Badge>
                 {selectedDeck.dueCount > 0 && (
                   <Badge variant="danger">{selectedDeck.dueCount} Due</Badge>
+                )}
+                {!canEditSelectedDeck && (
+                  <Badge variant="muted" className="inline-flex items-center gap-1">
+                    <Lock className="w-3 h-3" />
+                    <span>Read-only System Deck</span>
+                  </Badge>
                 )}
               </div>
               <p className="text-xs text-ink-muted mt-1 leading-relaxed">
@@ -761,14 +825,16 @@ export default function VocabPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleOpenCardModal()}
-                icon={<Plus className="w-3.5 h-3.5" />}
-              >
-                <span>Add Card</span>
-              </Button>
+              {canEditSelectedDeck && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleOpenCardModal()}
+                  icon={<Plus className="w-3.5 h-3.5" />}
+                >
+                  <span>Add Card</span>
+                </Button>
+              )}
               <Button
                 variant="primary"
                 size="sm"
@@ -787,11 +853,17 @@ export default function VocabPage() {
             <EmptyState
               icon={<BookOpen className="w-8 h-8 text-ink-muted" />}
               title="No cards in this deck yet"
-              description="Add your first flashcard to begin studying this deck."
+              description={
+                canEditSelectedDeck
+                  ? "Add your first flashcard to begin studying this deck."
+                  : "This system deck currently has no flashcards."
+              }
               action={
-                <Button variant="primary" size="sm" onClick={() => handleOpenCardModal()}>
-                  Add Flashcard
-                </Button>
+                canEditSelectedDeck ? (
+                  <Button variant="primary" size="sm" onClick={() => handleOpenCardModal()}>
+                    Add Flashcard
+                  </Button>
+                ) : undefined
               }
             />
           ) : (
@@ -802,7 +874,9 @@ export default function VocabPage() {
                   <TableHead className="w-28">Part of Speech</TableHead>
                   <TableHead>Definition &amp; Context</TableHead>
                   <TableHead className="w-24">Leitner Box</TableHead>
-                  <TableHead className="w-24 text-right">Actions</TableHead>
+                  {canEditSelectedDeck && (
+                    <TableHead className="w-24 text-right">Actions</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -841,33 +915,36 @@ export default function VocabPage() {
                         Box {card.box}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenCardModal(card)}
-                          className="p-1.5 rounded text-ink-muted hover:text-ink-fg hover:bg-canvas transition-colors"
-                          title="Edit card"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCardToDelete(card._id)}
-                          className="p-1.5 rounded text-ink-muted hover:text-[var(--state-danger)] hover:bg-[#fdede8] transition-colors"
-                          title="Delete card"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </TableCell>
+                    {canEditSelectedDeck && (
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCardModal(card)}
+                            className="p-1.5 rounded text-ink-muted hover:text-ink-fg hover:bg-canvas transition-colors"
+                            title="Edit card"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCardToDelete(card._id)}
+                            className="p-1.5 rounded text-ink-muted hover:text-[var(--state-danger)] hover:bg-[#fdede8] transition-colors"
+                            title="Delete card"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* -------------------------------------------------------------------
           CREATE DECK MODAL
@@ -929,6 +1006,11 @@ export default function VocabPage() {
         maxWidthClassName="max-w-md"
       >
         <form onSubmit={handleSaveCard} className="space-y-4 pt-2">
+          {cardError && (
+            <div className="p-2.5 rounded-[var(--ui-radius-sm)] bg-[#fdede8] border border-[#f8c4b4] text-[#ab3d19] text-xs font-semibold">
+              {cardError}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
               <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1.5">

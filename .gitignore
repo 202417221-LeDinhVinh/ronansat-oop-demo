@@ -63,3 +63,7 @@ slides/*.xdv
 slides/*.synctex.gz
 
 __pycache__/
+
+# local generated datasets (never commit)
+data/local-large/
+*.local.sql

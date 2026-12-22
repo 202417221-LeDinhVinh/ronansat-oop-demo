@@ -22,6 +22,7 @@ import { ModalDialog } from "@/components/ui/ModalDialog";
 import RichText from "@/components/RichText";
 import Loading from "@/components/Loading";
 import api from "@/lib/axios";
+import { resolveChoiceIndex } from "@/lib/utils/answerMatching";
 
 interface QuestionData {
   _id: string;
@@ -602,52 +603,110 @@ export default function ResultDetailPage({ params }: { params: Promise<{ id: str
               </div>
             )}
 
+            {/* Question Image / Diagram (if present) */}
+            {selectedAnswer.questionId?.imageUrl && (
+              <div className="flex justify-center p-3 rounded-[var(--ui-radius-sm)] border border-border bg-paper-bg">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedAnswer.questionId.imageUrl}
+                  alt="Question Graphic"
+                  className="max-h-60 object-contain rounded"
+                />
+              </div>
+            )}
+
             {/* Question Text */}
             <div className="rich-text font-medium text-sm text-ink-fg leading-relaxed">
               <RichText content={selectedAnswer.questionId?.questionText || ""} />
             </div>
 
             {/* Choices or SPR Answer Comparison */}
-            {selectedAnswer.questionId?.choices && selectedAnswer.questionId.choices.length > 0 ? (
-              <div className="space-y-2 pt-2">
-                {selectedAnswer.questionId.choices.map((choice, cIdx) => {
-                  const letter = String.fromCharCode(65 + cIdx);
-                  const isUserPick = selectedAnswer.userAnswer === letter;
-                  const isCorrectAnswer = selectedAnswer.questionId.correctAnswer === letter;
+            {selectedAnswer.questionId?.choices && selectedAnswer.questionId.choices.length > 0 ? (() => {
+              const choices = selectedAnswer.questionId.choices;
+              const userPickIndex = resolveChoiceIndex(selectedAnswer.userAnswer, choices);
+              const correctIndex = resolveChoiceIndex(
+                selectedAnswer.questionId.correctAnswer,
+                choices
+              );
+              const isOmitted = !selectedAnswer.userAnswer;
+              const hasUnmatchedAnswer =
+                !isOmitted && !selectedAnswer.isCorrect && userPickIndex === -1;
 
-                  let borderStyle = "border-border bg-surface-white";
-                  if (isCorrectAnswer) {
-                    borderStyle = "border-success bg-[#e8f7f0] text-success";
-                  } else if (isUserPick && !selectedAnswer.isCorrect) {
-                    borderStyle = "border-danger bg-[#fdede8] text-danger";
-                  }
-
-                  return (
-                    <div
-                      key={letter}
-                      className={`flex items-start gap-3 p-3 rounded-[var(--ui-radius-sm)] border text-xs leading-normal ${borderStyle}`}
-                    >
-                      <span className="w-5 h-5 rounded-full border border-current font-bold flex items-center justify-center shrink-0 text-[11px]">
-                        {letter}
-                      </span>
-                      <div className="flex-1 rich-text">
-                        <RichText content={choice} />
-                      </div>
-                      {isCorrectAnswer && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-success shrink-0">
-                          Correct Answer
-                        </span>
-                      )}
-                      {isUserPick && !isCorrectAnswer && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-danger shrink-0">
-                          Your Answer
-                        </span>
-                      )}
+              return (
+                <div className="space-y-2.5 pt-2">
+                  {isOmitted && (
+                    <div className="px-3 py-2 rounded-[var(--ui-radius-sm)] border border-border bg-paper-bg text-xs text-ink-muted font-medium">
+                      You omitted this question. The correct answer is highlighted below.
                     </div>
-                  );
-                })}
-              </div>
-            ) : (
+                  )}
+                  {hasUnmatchedAnswer && (
+                    <div className="px-3 py-2 rounded-[var(--ui-radius-sm)] border border-[#f8c4b4] bg-[#fdede8] text-xs text-[#ab3d19] font-medium">
+                      Your recorded answer: <strong>{selectedAnswer.userAnswer}</strong>
+                    </div>
+                  )}
+                  {choices.map((choice, cIdx) => {
+                    const letter = String.fromCharCode(65 + cIdx);
+                    const isUserPick = cIdx === userPickIndex;
+                    const isCorrectAnswer = cIdx === correctIndex;
+
+                    let cardStyle = "border-border bg-surface-white text-ink-fg";
+                    let bubbleStyle = "border-border-strong bg-paper-bg text-ink-muted";
+
+                    if (isCorrectAnswer) {
+                      cardStyle =
+                        "border-success ring-1 ring-inset ring-[var(--state-success)] bg-[#e8f7f0]/70 text-ink-fg";
+                      bubbleStyle = "border-success bg-[var(--state-success)] text-white";
+                    } else if (isUserPick) {
+                      cardStyle =
+                        "border-danger ring-1 ring-inset ring-[var(--state-danger)] bg-[#fdede8]/80 text-ink-fg";
+                      bubbleStyle = "border-danger bg-[var(--state-danger)] text-white";
+                    }
+
+                    return (
+                      <div
+                        key={letter}
+                        className={`flex items-start gap-3 p-3 rounded-[var(--ui-radius-sm)] border text-xs leading-normal transition-colors ${cardStyle}`}
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-full border font-bold flex items-center justify-center shrink-0 text-[11px] ${bubbleStyle}`}
+                        >
+                          {letter}
+                        </span>
+                        <div className="flex-1 rich-text">
+                          <RichText content={choice} />
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                          {isCorrectAnswer && isUserPick && (
+                            <>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-success">
+                                Your Answer · Correct
+                              </span>
+                              <CheckCircle2 className="w-4 h-4 text-success" />
+                            </>
+                          )}
+                          {isCorrectAnswer && !isUserPick && (
+                            <>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-success">
+                                Correct Answer
+                              </span>
+                              <CheckCircle2 className="w-4 h-4 text-success" />
+                            </>
+                          )}
+                          {isUserPick && !isCorrectAnswer && (
+                            <>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-danger">
+                                Your Answer
+                              </span>
+                              <XCircle className="w-4 h-4 text-danger" />
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })() : (
               /* Student Produced Response (SPR) comparison */
               <div className="p-4 rounded-[var(--ui-radius-sm)] border border-border bg-paper-bg space-y-2 text-xs">
                 <div className="flex items-center justify-between">

@@ -13,6 +13,8 @@ import { SectionalScoringStrategy } from "../../domain/scoring/SectionalScoringS
 import { Attempt } from "../../domain/attempt/Attempt";
 import { AnswerRecord } from "../../domain/attempt/AnswerRecord";
 import { QuestionFactory } from "../../domain/question/QuestionFactory";
+import { MultipleChoiceQuestion } from "../../domain/question/MultipleChoiceQuestion";
+import { StudentProducedResponseQuestion } from "../../domain/question/StudentProducedResponseQuestion";
 
 export const DEMO_ADMIN = {
     name: "Demo Admin",
@@ -257,9 +259,31 @@ export class DemoSeeder {
                     if (isMissed) {
                         missedQuestionIds.push(q.id);
                     }
+
+                    let userAnswer = "";
+                    if (q instanceof MultipleChoiceQuestion) {
+                        if (isMissed) {
+                            const wrongChoices = q.choices.filter((c) => !q.isCorrect(c));
+                            userAnswer =
+                                wrongChoices.length > 0
+                                    ? wrongChoices[idx % wrongChoices.length]
+                                    : "Incorrect Answer";
+                        } else {
+                            userAnswer = q.correctAnswer;
+                        }
+                    } else if (q instanceof StudentProducedResponseQuestion) {
+                        if (isMissed) {
+                            userAnswer = q.isCorrect("0") ? "999" : "0";
+                        } else {
+                            userAnswer = q.acceptedAnswers[0] || "1";
+                        }
+                    } else {
+                        userAnswer = isMissed ? "Incorrect Answer" : "Correct Answer";
+                    }
+
                     return {
                         questionId: new mongoose.Types.ObjectId(q.id),
-                        userAnswer: isMissed ? "Incorrect Answer" : "Correct Answer",
+                        userAnswer,
                         isCorrect: !isMissed,
                         answeredAt: date,
                     };

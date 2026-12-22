@@ -1,0 +1,127 @@
+%% RonanSAT - lược đồ quan hệ vật lý (17 bảng)
+%% Crow's foot. Chi tiết FD/chuẩn hoá: xem 03-ER-TO-RELATIONAL-FD.md.
+%% Khác bản cũ: KHÔNG có user_streaks (streak suy ra); có thêm test_questions.
+%% questions KHÔNG còn section_id/position - thứ tự nằm ở test_questions.
+
+erDiagram
+    profiles ||--o{ user_roles : has_role
+    roles ||--o{ user_roles : has_role
+    profiles ||--o{ teacher_groups : owns
+    profiles ||--o{ group_memberships : member_of
+    teacher_groups ||--o{ group_memberships : has_member
+    teacher_groups ||--o{ test_group_assignments : receives
+    tests ||--o{ test_group_assignments : assigned_to
+    tests ||--o{ test_sections : has_section
+    test_sections ||--o{ test_questions : contains
+    questions ||--o{ test_questions : appears_in
+    questions ||--o{ question_options : has_option
+    question_options ||--o{ question_correct_options : correct_option
+    questions ||--o{ question_spr_accepted_answers : has_accepted
+    profiles ||--o{ test_attempts : takes
+    tests ||--o{ test_attempts : on
+    test_attempts ||--o{ attempt_answers : has_response
+    questions ||--o{ attempt_answers : for
+    question_options ||--o{ attempt_answers : chooses
+    profiles ||--o{ user_review_reasons : labels
+    questions ||--o{ user_review_reasons : labelled_for
+    attempt_answers ||--o{ attempt_answer_reasons : labels
+
+    profiles {
+        string user_id PK "email unique"
+        string email UK
+        string display_name
+    }
+    roles {
+        string role_name PK
+    }
+    user_roles {
+        string user_id PK,FK
+        string role_name PK,FK
+    }
+    teacher_groups {
+        string group_id PK
+        string teacher_user_id FK
+        string name
+        string join_code
+    }
+    group_memberships {
+        string group_id PK,FK
+        string user_id PK,FK
+        datetime joined_at
+    }
+    test_group_assignments {
+        string test_id PK,FK
+        string group_id PK,FK
+        datetime deadline
+    }
+    tests {
+        string test_id PK
+        string title
+        string mode
+    }
+    test_sections {
+        string section_id PK
+        string test_id FK
+        string name
+        int section_order
+    }
+    questions {
+        string question_id PK
+        string kind "MCQ | SPR"
+        string stem
+        string domain
+        string skill
+        string difficulty
+    }
+    %% PK(section_id, question_id); UQ(section_id, position)
+    test_questions {
+        string section_id PK,FK
+        string question_id PK,FK
+        int position UK "position duy nhat trong 1 section"
+    }
+    question_options {
+        string question_id PK,FK
+        string option_id PK
+        string label
+        string content
+    }
+    question_correct_options {
+        string question_id PK,FK
+        string option_id PK,FK "composite FK -> question_options"
+    }
+    question_spr_accepted_answers {
+        string question_id PK,FK
+        string accepted_value PK "so chuan hoa"
+    }
+    test_attempts {
+        string attempt_id PK
+        string user_id FK
+        string test_id FK
+        string status
+        datetime submitted_at "nen tinh streak suy ra"
+        int scaled_score
+    }
+    %% Composite FK: (question_id, option_id) -> question_options (BR10)
+    %% Composite FK: (test_id, question_id) qua test_questions (BR11)
+    attempt_answers {
+        string attempt_answer_id PK
+        string attempt_id FK
+        string question_id FK
+        string option_id "nullable - chi MCQ"
+        string spr_value "nullable - chi SPR"
+        boolean is_omitted
+        boolean is_correct
+    }
+    user_review_reasons {
+        string user_id PK,FK
+        string question_id PK,FK
+        string reason_code PK
+        string note
+        datetime resolved_at
+    }
+    attempt_answer_reasons {
+        string attempt_answer_id PK,FK
+        string reason_code PK
+        string note
+        datetime created_at
+    }

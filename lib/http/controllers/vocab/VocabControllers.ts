@@ -89,6 +89,7 @@ export class GetVocabDeckDetailController extends BaseController {
                 title: detail.deck.title,
                 description: detail.deck.description,
                 isSystem: detail.deck.isSystem,
+                ownerId: detail.deck.ownerId,
                 dueCount: detail.dueCount,
                 createdAt: detail.deck.createdAt,
             },

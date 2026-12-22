@@ -1,0 +1,128 @@
+%% RonanSAT - ER khái niệm (conceptual ER)
+%% LƯU Ý: Mermaid erDiagram dùng ký hiệu Crow's foot, KHÔNG phải Chen.
+%% Bản CHEN (hình chữ nhật = thực thể, hình thoi = quan hệ, oval = thuộc tính)
+%% trong 02-CONCEPTUAL-ER.md là BẢN CHÍNH. File này chỉ để vẽ nhanh bằng công cụ.
+%%
+%% Phần 1: mô tả Chen dạng text (nguồn sự thật)
+%%   [User] --has-role(N-N)--> [Role]
+%%   [User:Teacher] --owns/manages(1-N)--> [Classroom]
+%%   [Classroom] --has-member(N-N)--> [User:Student]
+%%   [Classroom] --assigned(N-N, thuộc tính quan hệ: deadline)--> [Test]
+%%   [Test] --has-section(1-N)--> [TestSection]
+%%   [TestSection] --contains(N-N, thuộc tính quan hệ: position)--> [Question]
+%%   Question chuyên biệt hoá: MCQ --has-option(1-N)--> [Option]
+%%                             SPR --has-accepted-answer(1-N)--> [AcceptedAnswer]
+%%   [User] --takes(1-N)--> [TestAttempt] --on--> [Test]
+%%   [TestAttempt] --has-response(1-N)--> [AttemptAnswer] --for--> [Question]
+%%   [AttemptAnswer] --chooses(N-1, chỉ MCQ)--> [Option]
+%%   [AttemptAnswer] --labels(1-N)--> [MistakeLabel]
+%%   [VocabDeck] --belongs-to(1-N)--> [VocabCard] --reviewed-in(1-N)--> [CardReview]
+%%   Streak: KHÔNG phải thực thể (giá trị suy ra từ TestAttempt - xem BR19).
+%%
+%% Phần 2: mermaid erDiagram (Crow's foot) - chỉ thực thể khái niệm + quan hệ.
+%% Thuộc tính quan hệ "position" trên contains được thể hiện qua association
+%% TEST_SECTION_QUESTION bên dưới (Crow's foot không có thuộc tính quan hệ).
+
+erDiagram
+    User ||--o{ UserRole : has_role
+    Role ||--o{ UserRole : has_role
+    User ||--o{ Classroom : owns
+    Classroom ||--o{ ClassroomMembership : has_member
+    User ||--o{ ClassroomMembership : has_member
+    Classroom ||--o{ TestAssignment : assigned
+    Test ||--o{ TestAssignment : assigned
+    Test ||--o{ TestSection : has_section
+    TestSection ||--o{ TestSectionQuestion : contains
+    Question ||--o{ TestSectionQuestion : contains
+    Question ||--o{ Option : has_option
+    Question ||--o{ AcceptedAnswer : has_accepted_answer
+    User ||--o{ TestAttempt : takes
+    Test ||--o{ TestAttempt : on
+    TestAttempt ||--o{ AttemptAnswer : has_response
+    Question ||--o{ AttemptAnswer : for
+    Option ||--o{ AttemptAnswer : chooses
+    AttemptAnswer ||--o{ MistakeLabel : labels
+    VocabDeck ||--o{ VocabCard : belongs_to
+    VocabCard ||--o{ CardReview : reviewed_in
+    User ||--o{ VocabDeck : owns
+
+    User {
+        string user_id "dinh danh cua chinh User"
+        string email
+        string display_name
+    }
+    Role {
+        string role_name "student | teacher | admin"
+    }
+    Classroom {
+        string classroom_id
+        string name
+        string join_code
+    }
+    Test {
+        string test_id "dinh danh cua chinh Test - position khong thuoc Test"
+        string title
+        string mode "full-length | sectional"
+    }
+    TestSection {
+        string section_id
+        string name
+        int section_order
+    }
+    %% Association entity mo ta thuoc tinh quan he position cua contains (Chen).
+    %% Day KHONG phai bang vat ly; o tang vat ly no thanh bang test_questions.
+    TestSectionQuestion {
+        string section_id
+        string question_id
+        int position "thuoc tinh quan he contains - duy nhat trong 1 section"
+    }
+    Question {
+        string question_id "dinh danh cua chinh Question - position khong thuoc Question"
+        string kind "MCQ | SPR - chuyen biet hoa disjoint/total"
+        string stem
+        string domain
+        string skill
+        string difficulty
+    }
+    Option {
+        string option_id
+        string label "A | B | C | D"
+        string content
+    }
+    AcceptedAnswer {
+        string accepted_answer_id
+        string accepted_value "gia tri so tuong duong: 0.5 = .5 = 1/2"
+    }
+    TestAttempt {
+        string attempt_id
+        string status "in_progress | submitted"
+        datetime submitted_at
+        int scaled_score "suy ra khi nop"
+    }
+    AttemptAnswer {
+        string attempt_answer_id
+        string chosen_option_id "chi MCQ"
+        string spr_value "chi SPR"
+        boolean is_omitted
+        boolean is_correct "cham khi nop"
+    }
+    MistakeLabel {
+        string label_id
+        string reason_code
+        string note
+        boolean resolved
+    }
+    VocabDeck {
+        string deck_id
+        string name
+    }
+    VocabCard {
+        string card_id
+        string front
+        string back
+    }
+    CardReview {
+        string review_id
+        string grade "Again | Hard | Good | Easy"
+        datetime reviewed_at
+    }

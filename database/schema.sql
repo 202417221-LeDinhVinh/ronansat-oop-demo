@@ -1,0 +1,365 @@
+-- ============================================================================
+-- RonanSAT - schema PostgreSQL (3NF, 17 bảng vật lý)
+-- ============================================================================
+-- LƯU Ý QUAN TRỌNG:
+--   * File này CHỈ chứa cấu trúc (DDL). KHÔNG chứa dữ liệu thật, KHÔNG chứa
+--     tài khoản/đề thi/câu hỏi của môi trường production hay demo.
+--   * Dữ liệu lớn sinh cục bộ phải nằm ngoài repo (data/local-large/, đã
+--     gitignore phía repo) và TUYỆT ĐỐI không commit vào git.
+--   * Yêu cầu: PostgreSQL 13+ (gen_random_uuid() là hàm lõi từ PG13; vẫn bật
+--     pgcrypto cho tương thích ngược).
+--
+-- 17 bảng vật lý:
+--   profiles, roles, user_roles,
+--   teacher_groups, group_memberships, test_group_assignments,
+--   tests, test_sections, questions, test_questions,
+--   question_options, question_correct_options, question_spr_accepted_answers,
+--   test_attempts, attempt_answers,
+--   user_review_reasons, attempt_answer_reasons
+--
+-- CỐ Ý KHÔNG CÓ:
+--   * Bảng user_streaks và trigger streak. "Streak" là truy vấn DẪN XUẤT,
+--     tính trực tiếp từ test_attempts.submitted_at (xem R4.Q1/Q2/Q3 trong
+--     queries/R4-personalization-analytics.sql) - không lưu trữ, không đồng bộ.
+--   * Cột section_id / position trong questions: thứ tự câu thuộc về LẦN XUẤT
+--     HIỆN trong một module, nên nằm ở test_questions (xem ghi chú ở bảng đó).
+--
+-- Quy ước ON DELETE (lý do ghi ngay từng chỗ bên dưới):
+--   * CASCADE  : dữ liệu con THUỘC SỞ HỮU hoàn toàn của bản ghi cha
+--                (xoá cha thì con vô nghĩa - ví dụ xoá test thì sections,
+--                test_questions, options của câu đi kèm biến mất).
+--   * RESTRICT : dữ liệu LỊCH SỬ không được phép mất khi bản ghi tham chiếu
+--                bị xoá (attempt_answers -> questions, test_attempts -> tests):
+--                kết quả thi đã nộp phải còn truy vết được kể cả khi ngân hàng
+--                câu hỏi/đề thi bị gỡ - muốn gỡ thì phải xoá/gỡ lịch sử trước.
+--   * SET NULL : quan hệ sở hữu mềm (tests.owner_user_id): xoá profile của
+--                người tạo đề không được làm mất đề thi đã publish.
+-- ============================================================================
+
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ----------------------------------------------------------------------------
+-- 1. profiles - tài khoản người dùng (học sinh / giáo viên / admin)
+--    Username UNIQUE không phân biệt hoa thường bằng unique index biểu thức.
+-- ----------------------------------------------------------------------------
+CREATE TABLE profiles (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    username      text NOT NULL,
+    display_name  text,
+    email         text,
+    password_hash text NOT NULL,  -- chỉ lưu hash (vd bcrypt), không bao giờ lưu plaintext
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Chặn trùng username không phân biệt hoa thường: 'Alice' và 'alice' là một.
+CREATE UNIQUE INDEX uq_profiles_username_lower
+    ON profiles ((LOWER(username)));
+
+-- Email (nếu có) cũng unique không phân biệt hoa thường, bỏ qua các dòng NULL.
+CREATE UNIQUE INDEX uq_profiles_email_lower
+    ON profiles ((LOWER(email)))
+    WHERE email IS NOT NULL;
+
+-- ----------------------------------------------------------------------------
+-- 2. roles - vai trò hệ thống
+-- ----------------------------------------------------------------------------
+CREATE TABLE roles (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name       text NOT NULL UNIQUE
+               CHECK (name IN ('student', 'teacher', 'admin')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ----------------------------------------------------------------------------
+-- 3. user_roles - một user có thể mang nhiều role; PK kép tự chặn trùng cặp.
+--    ON DELETE CASCADE: bản ghi gán role vô nghĩa khi user hoặc role biến mất.
+-- ----------------------------------------------------------------------------
+CREATE TABLE user_roles (
+    user_id    uuid NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    role_id    uuid NOT NULL REFERENCES roles (id) ON DELETE CASCADE,
+    assigned_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, role_id)
+);
+
+-- ----------------------------------------------------------------------------
+-- 4. teacher_groups - lớp học do giáo viên lập ("classroom")
+--    ON DELETE CASCADE cho teacher_id: nhóm thuộc sở hữu của giáo viên,
+--    xoá profile giáo viên thì lớp của người đó không còn ý nghĩa vận hành.
+-- ----------------------------------------------------------------------------
+CREATE TABLE teacher_groups (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    teacher_id uuid NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    name       text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ----------------------------------------------------------------------------
+-- 5. group_memberships - ghi danh học sinh vào lớp; PK kép chống ghi danh trùng.
+--    CASCADE cả hai chiều: membership chỉ tồn tại khi cả lớp và user còn.
+-- ----------------------------------------------------------------------------
+CREATE TABLE group_memberships (
+    group_id  uuid NOT NULL REFERENCES teacher_groups (id) ON DELETE CASCADE,
+    user_id   uuid NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    joined_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (group_id, user_id)
+);
+
+-- ----------------------------------------------------------------------------
+-- 6. tests - đề thi
+--    owner_user_id ON DELETE SET NULL: xoá profile người tạo đề KHÔNG được
+--    làm mất đề đã publish (đề chỉ mồ côi chủ sở hữu, vẫn dùng được).
+-- ----------------------------------------------------------------------------
+CREATE TABLE tests (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    title         text NOT NULL,
+    description   text,
+    owner_user_id uuid REFERENCES profiles (id) ON DELETE SET NULL,
+    status        text NOT NULL DEFAULT 'draft'
+                  CHECK (status IN ('draft', 'published', 'archived')),
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- ----------------------------------------------------------------------------
+-- 7. test_group_assignments - giáo viên giao test cho lớp kèm hạn nộp.
+--    UQ(group_id, test_id): mỗi cặp (lớp, test) chỉ giao một lần - chống trùng.
+--    CASCADE: assignment là dữ liệu con thuộc sở hữu của lớp/test bị giao.
+-- ----------------------------------------------------------------------------
+CREATE TABLE test_group_assignments (
+    id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    group_id           uuid NOT NULL REFERENCES teacher_groups (id) ON DELETE CASCADE,
+    test_id            uuid NOT NULL REFERENCES tests (id) ON DELETE CASCADE,
+    due_date           timestamptz NOT NULL,
+    assigned_by_user_id uuid REFERENCES profiles (id) ON DELETE SET NULL,
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_test_group_assignments_group_test UNIQUE (group_id, test_id)
+);
+
+-- ----------------------------------------------------------------------------
+-- 8. test_sections - một module trong đề (vd READING_WRITING module 1).
+--    CASCADE theo tests: section là bộ phận cấu thành của đề.
+-- ----------------------------------------------------------------------------
+CREATE TABLE test_sections (
+    id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    test_id           uuid NOT NULL REFERENCES tests (id) ON DELETE CASCADE,
+    section_name      text NOT NULL
+                      CHECK (section_name IN ('READING_WRITING', 'MATH')),
+    module_number     int NOT NULL CHECK (module_number > 0),
+    time_limit_minutes int NOT NULL CHECK (time_limit_minutes > 0),
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_test_sections_test_section_module
+        UNIQUE (test_id, section_name, module_number)
+);
+
+-- ----------------------------------------------------------------------------
+-- 9. questions - ngân hàng câu hỏi (KHÔNG có section_id, KHÔNG có position).
+--    Lý do 3NF: cùng một câu có thể xuất hiện trong nhiều module/đề khác nhau;
+--    thứ tự (position) là thuộc tính của lần xuất hiện, không phải của câu.
+--    Vì vậy position nằm ở test_questions (bảng 10). Đổi thứ tự câu = UPDATE
+--    test_questions.position, KHÔNG tạo test mới, KHÔNG sửa questions.
+-- ----------------------------------------------------------------------------
+CREATE TABLE questions (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_type text NOT NULL CHECK (question_type IN ('MCQ', 'SPR')),
+    question_text text NOT NULL,   -- thân câu hỏi (có thể chứa HTML/LaTeX)
+    passage       text,            -- đoạn văn đi kèm (nullable, chủ yếu R&W)
+    explanation   text,            -- lời giải hiện ở màn hình review
+    difficulty    text NOT NULL DEFAULT 'medium'
+                  CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    points        numeric(6, 2) NOT NULL DEFAULT 1 CHECK (points >= 0),
+    domain        text,            -- vd 'Information and Ideas', 'Algebra'
+    skill         text,            -- vd 'Central Ideas and Details'
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- ----------------------------------------------------------------------------
+-- 10. test_questions - liên kết câu hỏi <-> module kèm thứ tự hiển thị.
+--     PK(test_section_id, question_id): một câu chỉ xuất hiện một lần/module.
+--     UQ(test_section_id, position): không có hai câu cùng một vị trí.
+--     test_section_id CASCADE: bỏ module thì liên kết đi theo.
+--     question_id CASCADE: liên kết là dữ liệu con của lần xuất hiện; xoá câu
+--     khỏi ngân hàng thì gỡ liên kết khỏi mọi module (lịch sử thi vẫn được
+--     giữ nhờ attempt_answers RESTRICT chặn ngay từ đầu ở tầng attempt).
+-- ----------------------------------------------------------------------------
+CREATE TABLE test_questions (
+    test_section_id uuid NOT NULL REFERENCES test_sections (id) ON DELETE CASCADE,
+    question_id     uuid NOT NULL REFERENCES questions (id) ON DELETE CASCADE,
+    position        int NOT NULL CHECK (position > 0),
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (test_section_id, question_id),
+    CONSTRAINT uq_test_questions_section_position
+        UNIQUE (test_section_id, position)
+);
+
+-- ----------------------------------------------------------------------------
+-- 11. question_options - các lựa chọn của câu trắc nghiệm (MCQ).
+--     UQ(question_id, id) là target cho composite FK từ
+--     question_correct_options và attempt_answers (ràng buộc một lựa chọn
+--     phải thuộc đúng câu hỏi được hỏi/chấm).
+--     CASCADE theo questions: lựa chọn là bộ phận cấu thành của câu.
+-- ----------------------------------------------------------------------------
+CREATE TABLE question_options (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_id   uuid NOT NULL REFERENCES questions (id) ON DELETE CASCADE,
+    option_code   text NOT NULL,   -- 'A', 'B', 'C', 'D', ...
+    option_text   text NOT NULL,
+    display_order int NOT NULL CHECK (display_order > 0),
+    CONSTRAINT uq_question_options_question_code
+        UNIQUE (question_id, option_code),
+    CONSTRAINT uq_question_options_question_id_id
+        UNIQUE (question_id, id)
+);
+
+-- ----------------------------------------------------------------------------
+-- 12. question_correct_options - đáp án đúng DUY NHẤT của một câu MCQ.
+--     PK(question_id): mỗi MCQ đúng một đáp án đúng.
+--     Composite FK (question_id, option_id) -> question_options: bảo đảm
+--     đáp án đúng thực sự là một lựa chọn CỦA câu đó, không thể trỏ nhầm
+--     sang lựa chọn của câu khác.
+--     CASCADE: quan hệ chỉ có ý nghĩa khi câu/lựa chọn còn tồn tại.
+-- ----------------------------------------------------------------------------
+CREATE TABLE question_correct_options (
+    question_id uuid PRIMARY KEY REFERENCES questions (id) ON DELETE CASCADE,
+    option_id   uuid NOT NULL,
+    CONSTRAINT fk_question_correct_options_option
+        FOREIGN KEY (question_id, option_id)
+        REFERENCES question_options (question_id, id)
+        ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------------
+-- 13. question_spr_accepted_answers - các dạng trả lời được chấp nhận của
+--     câu SPR (student-produced response), vd '0.5', '.5', '1/2'.
+--     CASCADE theo questions: danh sách đáp án là bộ phận của câu.
+-- ----------------------------------------------------------------------------
+CREATE TABLE question_spr_accepted_answers (
+    id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_id      uuid NOT NULL REFERENCES questions (id) ON DELETE CASCADE,
+    accepted_answer  text NOT NULL,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_question_spr_accepted_answers
+        UNIQUE (question_id, accepted_answer)
+);
+
+-- ----------------------------------------------------------------------------
+-- 14. test_attempts - một lần làm bài của một học sinh trên một đề.
+--     submitted_at NULL = đang làm dở (chưa nộp); chỉ attempt đã nộp mới
+--     được tính vào streak/leaderboard (xem R4).
+--     Điểm NULL khi chưa chấm; khi có điểm: section 200-800, total 400-1600,
+--     và total = reading + math (kiểm tra chéo cả ba cột cùng lúc).
+--     KHÔNG có cột streak - streak là truy vấn dẫn xuất (R4), không lưu trữ.
+--     user_id  CASCADE : attempt thuộc sở hữu của học sinh.
+--     test_id  RESTRICT: lịch sử kết quả không được biến mất chỉ vì đề bị
+--             xoá khỏi ngân hàng; muốn xoá đề phải xử lý lịch sử trước.
+-- ----------------------------------------------------------------------------
+CREATE TABLE test_attempts (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       uuid NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    test_id       uuid NOT NULL REFERENCES tests (id) ON DELETE RESTRICT,
+    submitted_at  timestamptz,  -- NULL = chưa nộp
+    total_score   int CHECK (total_score IS NULL OR total_score BETWEEN 400 AND 1600),
+    reading_score int CHECK (reading_score IS NULL OR reading_score BETWEEN 200 AND 800),
+    math_score    int CHECK (math_score IS NULL OR math_score BETWEEN 200 AND 800),
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chk_test_attempts_total_is_sum
+        CHECK (
+            total_score IS NULL
+            OR reading_score IS NULL
+            OR math_score IS NULL
+            OR total_score = reading_score + math_score
+        )
+);
+
+-- ----------------------------------------------------------------------------
+-- 15. attempt_answers - đáp án của học sinh cho từng câu trong một attempt.
+--     UQ(attempt_id, question_id): mỗi câu trả lời tối đa một lần/attempt.
+--     CHECK loại trừ: một dòng KHÔNG được vừa có selected_option_id vừa có
+--     text_answer (MCQ dùng trường trước, SPR dùng trường sau; cả hai NULL
+--     = câu bị bỏ qua/omitted). is_correct NULL = chưa chấm.
+--     Composite FK (question_id, selected_option_id) -> question_options:
+--     học sinh chỉ chọn được lựa chọn thuộc đúng câu đó.
+--     attempt_id CASCADE: đáp án là dữ liệu con của attempt.
+--     question_id RESTRICT: câu hỏi đã có trong lịch sử làm bài thì không
+--     được xoá khỏi ngân hàng (lịch sử phải truy vết được).
+--     selected_option_id RESTRICT: không âm thầm xoá lựa chọn mà lịch sử
+--     đang tham chiếu tới.
+-- ----------------------------------------------------------------------------
+CREATE TABLE attempt_answers (
+    id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    attempt_id         uuid NOT NULL REFERENCES test_attempts (id) ON DELETE CASCADE,
+    question_id        uuid NOT NULL REFERENCES questions (id) ON DELETE RESTRICT,
+    selected_option_id uuid,  -- MCQ; composite FK ở cuối bảng
+    text_answer        text,  -- SPR
+    is_correct         boolean,  -- NULL = chưa chấm
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_attempt_answers_attempt_question
+        UNIQUE (attempt_id, question_id),
+    CONSTRAINT chk_attempt_answers_answer_kind_exclusive
+        CHECK (selected_option_id IS NULL OR text_answer IS NULL),
+    CONSTRAINT chk_attempt_answers_correct_requires_answer
+        CHECK (
+            is_correct IS NULL
+            OR selected_option_id IS NOT NULL
+            OR text_answer IS NOT NULL
+        ),
+    CONSTRAINT fk_attempt_answers_selected_option
+        FOREIGN KEY (question_id, selected_option_id)
+        REFERENCES question_options (question_id, id)
+        ON DELETE RESTRICT
+);
+
+-- ----------------------------------------------------------------------------
+-- 16. user_review_reasons - nhãn lý do sai do chính học sinh tự đặt
+--     (vd 'Careless', 'Concept gap', 'Misread question', ...).
+--     UQ(user_id, label): mỗi học sinh không có hai nhãn trùng chữ.
+--     CASCADE theo profiles: nhãn thuộc sở hữu của học sinh.
+-- ----------------------------------------------------------------------------
+CREATE TABLE user_review_reasons (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    uuid NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    label      text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_user_review_reasons_user_label UNIQUE (user_id, label)
+);
+
+-- ----------------------------------------------------------------------------
+-- 17. attempt_answer_reasons - gắn MỘT nhãn lý do cho MỘT đáp án sai.
+--     PK(attempt_answer_id): một attempt_answer mang tối đa một nhãn.
+--     (Việc "chỉ gắn cho câu sai" không biểu diễn được bằng FK thuần - FK
+--     không nhìn xuyên qua bảng khác - nên chặn ở tầng truy vấn R4.Q5 bằng
+--     WHERE EXISTS is_correct = FALSE.)
+--     CASCADE cả hai chiều: liên kết vô nghĩa khi đáp án hoặc nhãn bị xoá.
+-- ----------------------------------------------------------------------------
+CREATE TABLE attempt_answer_reasons (
+    attempt_answer_id uuid PRIMARY KEY
+                      REFERENCES attempt_answers (id) ON DELETE CASCADE,
+    reason_id         uuid NOT NULL
+                      REFERENCES user_review_reasons (id) ON DELETE CASCADE,
+    created_at        timestamptz NOT NULL DEFAULT now()
+);
+
+-- ----------------------------------------------------------------------------
+-- Index phụ cho các đường truy vấn nóng (khóa chính/unique đã tự tạo index
+-- trên các cột đứng đầu của chúng; đây là các cột không đứng đầu đó).
+-- ----------------------------------------------------------------------------
+CREATE INDEX idx_user_roles_role_id            ON user_roles (role_id);
+CREATE INDEX idx_teacher_groups_teacher_id     ON teacher_groups (teacher_id);
+CREATE INDEX idx_group_memberships_user_id     ON group_memberships (user_id);
+CREATE INDEX idx_test_group_assignments_test_id ON test_group_assignments (test_id);
+CREATE INDEX idx_test_sections_test_id         ON test_sections (test_id);
+CREATE INDEX idx_test_questions_question_id    ON test_questions (question_id);
+CREATE INDEX idx_question_options_question_id  ON question_options (question_id);
+CREATE INDEX idx_question_spr_answers_question_id
+    ON question_spr_accepted_answers (question_id);
+CREATE INDEX idx_test_attempts_user_submitted  ON test_attempts (user_id, submitted_at);
+CREATE INDEX idx_test_attempts_test_id         ON test_attempts (test_id);
+CREATE INDEX idx_attempt_answers_question_id   ON attempt_answers (question_id);
+CREATE INDEX idx_attempt_answer_reasons_reason_id
+    ON attempt_answer_reasons (reason_id);
+CREATE INDEX idx_user_review_reasons_user_id   ON user_review_reasons (user_id);
+
+COMMIT;
