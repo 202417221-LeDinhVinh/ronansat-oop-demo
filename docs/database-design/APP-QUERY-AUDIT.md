@@ -123,11 +123,11 @@ JavaScript. Đây là phần cần thay bằng SQL aggregate (hoặc giữ nguy�
 | Hàm (`lib/database/manualQueries.ts`) | Nhóm | SQL tương ứng | Ghi chú khác biệt cần biết |
 |---|---|---|---|
 | `questionsInSectionOrder(testQuestions, questions, sectionId)` | R1 | R1.Q2 | Thứ tự chuẩn là `position` trong `test_questions`, không phải sort theo `module, _id` như `MongoQuestionRepository.ts:77` |
-| `moveQuestionPosition(list, sectionId, questionId, newPosition)` | R1 | R1.Q5 | Cả hai đều chỉ hoán đổi 2 `position`, **không tạo test/question mới**. SQL cần transaction 2 bước vì `UQ(test_section_id, position)` không `DEFERRABLE`; bản TS trả list mới và ném lỗi khi trùng position/sai section/không có vị trí đích; bản SQL chặn bằng ràng buộc + bước đẩy offset |
+| `moveQuestionPosition(list, sectionId, questionId, newPosition)` | R1 | R1.Q5 | Cả hai đều chỉ hoán đổi 2 `position`, **không tạo test/question mới**. SQL cần transaction 2 bước vì `UQ(test_section_id, position)` không `DEFERRABLE`; bản TS trả list mới và ném lỗi khi trùng position/sai section/không có vị trí đích, khi cùng một question xuất hiện hai lần trong section, hoặc khi `newPosition` không phải số nguyên dương; bản SQL chặn bằng ràng buộc + bước đẩy offset |
 | `scoreAttempt(answers, questionsById)` | R2 | R2.Q4 (đếm đúng theo section) | Hàm này chỉ đếm correct/total theo section; công thức scaled 200–800 nằm ở R2.Q4 và ở các strategy hiện tại của app |
-| `submittedDaysByUser(attempts)` | R2 | Đầu vào của R4.Q1/Q2 (`submitted_at::date` phân biệt) | Chỉ tính attempt có `submitted_at != null`; nhiều attempt cùng ngày gộp một ngày (UTC) |
-| `computeStreaks(days)` | R4 | R4.Q1/Q2 (gaps-and-islands) | Streak **không lưu trữ** ở cả hai bản. Khác biệt: SQL R4.Q1–Q4 đặt `current_streak = 0` nếu ngày hoạt động cuối < `CURRENT_DATE - 1`; hàm thuần không có đồng hồ nên `current` = chuỗi liên tiếp kết thúc ở `lastActivity` — muốn khớp 100% với SQL thì tầng gọi phải tự áp điều kiện recency |
-| `leaderboard(users, attempts)` | R4 | R4.Q3 (toàn hệ thống), R4.Q4 (trong lớp) | Thứ tự: `bestScore desc, currentStreak desc, completedAttempts desc`, rank **DENSE**. SQL dùng `DENSE_RANK()` và trả `best_score = NULL` cho user 0 attempt; bản TS trả `0` để tiện hiển thị. R4.Q4 (theo lớp) = gọi hàm này với `users` đã lọc theo thành viên lớp qua `group_memberships` |
+| `submittedDaysByUser(attempts)` | R2 | Đầu vào của R4.Q1/Q2 (ngày UTC phân biệt từ `submitted_at`, phía SQL dùng `AT TIME ZONE 'UTC'`) | Chỉ tính attempt có `submitted_at != null`; nhiều attempt cùng ngày gộp một ngày. **Múi giờ (đã chốt): luôn UTC** — TS chuẩn hoá timestamp có offset về ngày UTC (vd `2026-01-01T01:00+07:00` → `2025-12-31`), SQL phải ép `AT TIME ZONE 'UTC'` rồi mới cast `date` để khớp, không dùng ngày theo timezone của session |
+| `computeStreaks(days, asOf?)` | R4 | R4.Q1/Q2 (gaps-and-islands) | Streak **không lưu trữ** ở cả hai bản. **Cutoff `current` (đã đồng bộ):** SQL dùng `CURRENT_DATE` — `current_streak = 0` nếu ngày hoạt động cuối < `CURRENT_DATE - 1`; bản TS nay nhận tham số tuỳ chọn `asOf` (`yyyy-mm-dd`) với cùng quy tắc: có `asOf` thì `current = 0` nếu `lastActivity < asOf - 1`, giữ trailing run nếu `lastActivity` thuộc `[asOf - 1, asOf]`; không truyền `asOf` thì giữ hành vi cũ (`current` = chuỗi liên tiếp kết thúc ở `lastActivity`, không xét độ cũ). Trường hợp `asOf` đứng trước `lastActivity` (dữ liệu tương lai/clock skew): không bị coi là stale, giữ nguyên trailing run — khớp phép so sánh `>= CURRENT_DATE - 1` của SQL, không phải dự chiếu về quá khứ. `longest`/`lastActivity` không đổi theo `asOf` |
+| `leaderboard(users, attempts, asOf?)` | R4 | R4.Q3 (toàn hệ thống), R4.Q4 (trong lớp) | Thứ tự: `bestScore desc, currentStreak desc, completedAttempts desc`, rank **DENSE**. SQL dùng `DENSE_RANK()`. Hai lệch semantic cần biết: (1) **`best_score` NULL vs 0** — SQL trả `NULL` cho user 0 attempt đã nộp, bản TS trả `0` để tiện hiển thị/thứ tự; tầng hiển thị phải chuẩn hoá một trong hai. (2) **Lọc role `student` thuộc caller ở cả R4.Q3 lẫn R4.Q4** (và ở TS): cả hai bản đều xếp hạng mọi user được truyền/nằm trong phạm vi truy vấn — muốn chỉ học sinh thì caller lọc `role = 'student'` trước (TS lọc mảng `users`; SQL thêm điều kiện role ở tầng gọi/phạm vi lớp), query/hàm không tự bỏ teacher/admin. `asOf` tuỳ chọn được chuyển thẳng xuống `computeStreaks` (cutoff như trên). R4.Q4 (theo lớp) = gọi hàm này với `users` đã lọc theo thành viên lớp qua `group_memberships` |
 | `mistakeCountsBySkill(answers, questions, topN)` | R4 | R4.Q8 (3 skill sai nhiều nhất của lớp) | Bản TS tính trên mọi answer được truyền vào; R4.Q8 giới hạn trong lớp + test được giao |
 | `accuracyByDomainSkill(answers, questions)` | R4 | R2.Q6 (một attempt), R4.Q7 (một lớp) | Omitted (answer rỗng) tách riêng khỏi wrong — khớp cách tính của StatisticsService/ResultService |
 
@@ -143,14 +143,28 @@ Streak luôn dẫn xuất từ các ngày `submittedAt` phân biệt; leaderboar
 - Nội dung câu hỏi/đề là mẫu tự viết ngắn gọn; chỉ mượn tên domain/skill ngắn hợp lệ
   theo cấu trúc 2 test / 196 câu của `data/prod-sample-tests.json` (không nhúng dữ liệu đó).
 - Chạy: `npx tsx scripts/generate-large-dataset.ts --users 1000 --attempts-per-user 20 --seed 42 --out data/local-large`
-- Xuất `dataset.sql` (INSERT đúng 17 bảng trong `database/schema.sql`, đúng thứ tự FK,
+- Xuất `dataset.sql` (INSERT theo đúng 17 bảng trong `database/schema.sql` và đúng thứ tự FK,
   dòng đầu ghi `LOCAL ONLY — DO NOT COMMIT`) và `dataset.json` (cùng dữ liệu dạng rows).
+  **Có điều kiện theo quy mô:** INSERT chỉ được sinh cho bảng có dữ liệu ở quy mô đó — mặc định
+  `--attempts-per-user 0` thì các bảng phụ thuộc attempt (`test_attempts`, `attempt_answers`,
+  `user_review_reasons`, `attempt_answer_reasons`) rỗng và chỉ nhận một dòng comment
+  `-- <bảng>: no rows at this scale; INSERT omitted.` thay vì INSERT; nạp file vào PostgreSQL
+  vẫn thành công. Tuyên bố "đủ 17 bảng" chỉ đúng ở quy mô mà mọi bảng đều có dòng.
+- Cột `attempt_answers`: generator phát đúng thứ tự `id, attempt_id, test_id, test_section_id,
+  question_id, selected_option_id, text_answer, is_correct, created_at`; `test_id` lấy từ attempt
+  còn `test_section_id` là section chứa question trong test đó (đúng dòng `test_questions` của câu).
+  Thứ tự/giá trị này đồng bộ với `database/schema.sql` khi schema thêm hai cột `NOT NULL` — nếu
+  chạy generator trước khi schema trên đĩa đổi, file SQL sinh ra chờ bản schema mới để nạp.
 - Thư mục đích mặc định `data/local-large/` và `*.local.sql` đã được gitignore;
   **dữ liệu sinh ra chỉ ở local, tuyệt đối không commit** (kể cả không commit dữ liệu lấy từ DB prod).
 - Kiểm chứng đã chạy ở quy mô nhỏ (`--users 20 --attempts-per-user 3 --seed 42`):
-  sinh 6.451 dòng / 17 bảng, `git status --short` không hiện `data/local-large/`,
+  sinh 6.451 dòng, và **ở quy mô đó cả 17 bảng đều có dữ liệu** nên đủ 17 bảng có INSERT,
+  `git status --short` không hiện `data/local-large/`,
   chạy lại cùng seed cho hash giống hệt, kiểm tra FK/unique/score bằng script tay đều đạt,
-  sau đó đã xoá thư mục dữ liệu (repo chỉ giữ lại script).
+  sau đó đã xoá thư mục dữ liệu (repo chỉ giữ lại script). Các biên nhỏ hơn cũng phải chạy được:
+  `--users 1` (teacher của group fallback về principal học sinh đầu tiên) và
+  `--attempts-per-user 0` (các bảng attempt rỗng, chỉ còn comment trong SQL);
+  `--seed` bị chặn khi vượt `0xFFFFFFFF`.
 
 ## 6. Lộ trình thay thế (khi muốn chuyển app sang SQL thật)
 
@@ -161,6 +175,9 @@ Streak luôn dẫn xuất từ các ngày `submittedAt` phân biệt; leaderboar
    R4.Q7/Q8 (hoặc giữ logic đã kiểm chứng ở `manualQueries.ts` nếu muốn thuần TS).
 3. Bổ sung bảng/đường truy vấn cho vocab (`MongoVocab*Repository`) và cho
    error-log tổng hợp theo (user, question) nếu cần tương đương 1-1 với Mongo hiện tại.
-4. Chốt các khác biệt đã ghi ở §3–§4 (múi giờ heatmap GMT+7 theo `startedAt`
-   vs streak UTC theo `submittedAt`; recency của `current_streak` trong SQL;
-   `best_score` NULL vs 0) trước khi cắt đổi dữ liệu thật.
+4. Chốt các khác biệt đã ghi ở §3–§4 trước khi cắt đổi dữ liệu thật:
+   múi giờ heatmap GMT+7 theo `startedAt` vs streak UTC theo `submittedAt`
+   (SQL ép `AT TIME ZONE 'UTC'` cho ngày streak để khớp TS);
+   recency của `current_streak` (SQL `CURRENT_DATE` ↔ TS tham số tuỳ chọn `asOf`);
+   `best_score` NULL (SQL) vs 0 (TS); và việc lọc role `student` thuộc caller
+   ở cả R4.Q3 lẫn R4.Q4/bản TS.

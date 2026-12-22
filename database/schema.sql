@@ -29,9 +29,14 @@
 --                (xoá cha thì con vô nghĩa - ví dụ xoá test thì sections,
 --                test_questions, options của câu đi kèm biến mất).
 --   * RESTRICT : dữ liệu LỊCH SỬ không được phép mất khi bản ghi tham chiếu
---                bị xoá (attempt_answers -> questions, test_attempts -> tests):
---                kết quả thi đã nộp phải còn truy vết được kể cả khi ngân hàng
---                câu hỏi/đề thi bị gỡ - muốn gỡ thì phải xoá/gỡ lịch sử trước.
+--                bị xoá (attempt_answers -> questions, test_attempts -> tests,
+--                attempt_answers -> test_sections/test_questions): kết quả thi
+--                đã nộp phải còn truy vết được kể cả khi ngân hàng câu hỏi/đề
+--                thi bị gỡ - muốn gỡ thì phải xoá/gỡ lịch sử trước.
+--   * Riêng attempt_answers -> test_attempts là CASCADE: đáp án thuộc sở hữu
+--     của attempt, xoá attempt (nút xoá attempt đang làm dở ở R2.Q7) thì đáp
+--     án đi theo; attempt đã nộp được bảo vệ bởi điều kiện truy vấn/app
+--     (submitted_at IS NULL) thay vì chặn cứng ở FK này.
 --   * SET NULL : quan hệ sở hữu mềm (tests.owner_user_id): xoá profile của
 --                người tạo đề không được làm mất đề thi đã publish.
 -- ============================================================================
@@ -151,7 +156,11 @@ CREATE TABLE test_sections (
     time_limit_minutes int NOT NULL CHECK (time_limit_minutes > 0),
     created_at        timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_test_sections_test_section_module
-        UNIQUE (test_id, section_name, module_number)
+        UNIQUE (test_id, section_name, module_number),
+    -- UQ(id, test_id): đích cho composite FK từ attempt_answers
+    -- (test_section_id, test_id); id một mình đã là PK nên đây là superkey
+    -- có chủ đích để FK ghép kiểm tra được section thuộc đúng test.
+    CONSTRAINT uq_test_sections_id_test UNIQUE (id, test_id)
 );
 
 -- ----------------------------------------------------------------------------
@@ -271,26 +280,45 @@ CREATE TABLE test_attempts (
             OR reading_score IS NULL
             OR math_score IS NULL
             OR total_score = reading_score + math_score
-        )
+        ),
+    -- UQ(id, test_id): đích cho composite FK từ attempt_answers
+    -- (attempt_id, test_id); id một mình đã là PK nên đây là superkey có
+    -- chủ đích để FK ghép kiểm tra được attempt thuộc đúng test.
+    CONSTRAINT uq_test_attempts_id_test UNIQUE (id, test_id)
 );
 
 -- ----------------------------------------------------------------------------
 -- 15. attempt_answers - đáp án của học sinh cho từng câu trong một attempt.
+--     Thứ tự cột: id, attempt_id, test_id, test_section_id, question_id,
+--     selected_option_id, text_answer, is_correct, created_at.
+--     test_id/test_section_id là cột suy ra có kiểm soát (redundancy được
+--     composite FK khoá chặt, không thể lệch): attempt quy định test_id,
+--     section quy định test_id, và (test_section_id, question_id) phải là
+--     một dòng thật của test_questions. Nhờ đó BR11 được thi hành bằng FK
+--     thật chứ không chỉ bằng ứng dụng: câu ngoài đề của attempt, hoặc
+--     test_section_id sai, đều bị INSERT chặn ngay tại tầng schema.
 --     UQ(attempt_id, question_id): mỗi câu trả lời tối đa một lần/attempt.
 --     CHECK loại trừ: một dòng KHÔNG được vừa có selected_option_id vừa có
 --     text_answer (MCQ dùng trường trước, SPR dùng trường sau; cả hai NULL
 --     = câu bị bỏ qua/omitted). is_correct NULL = chưa chấm.
---     Composite FK (question_id, selected_option_id) -> question_options:
---     học sinh chỉ chọn được lựa chọn thuộc đúng câu đó.
---     attempt_id CASCADE: đáp án là dữ liệu con của attempt.
---     question_id RESTRICT: câu hỏi đã có trong lịch sử làm bài thì không
---     được xoá khỏi ngân hàng (lịch sử phải truy vết được).
---     selected_option_id RESTRICT: không âm thầm xoá lựa chọn mà lịch sử
---     đang tham chiếu tới.
+--     ON DELETE (nhất quán với quy ước đầu file):
+--       * (attempt_id, test_id)        -> test_attempts   CASCADE: đáp án
+--         thuộc sở hữu của attempt; xoá attempt thì đáp án đi theo.
+--       * (test_section_id, test_id)   -> test_sections   RESTRICT: lịch sử
+--         không được mất âm thầm khi section bị gỡ/sửa cấu trúc đề.
+--       * (test_section_id, question_id) -> test_questions RESTRICT: không
+--         xoá liên kết câu-trong-module mà lịch sử đang tham chiếu tới.
+--       * question_id                  -> questions       RESTRICT: câu đã
+--         có trong lịch sử làm bài thì không được xoá khỏi ngân hàng.
+--       * (question_id, selected_option_id) -> question_options RESTRICT:
+--         không âm thầm xoá lựa chọn mà lịch sử đang tham chiếu tới;
+--         đồng thời bảo đảm lựa chọn thuộc đúng câu được hỏi (BR10).
 -- ----------------------------------------------------------------------------
 CREATE TABLE attempt_answers (
     id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    attempt_id         uuid NOT NULL REFERENCES test_attempts (id) ON DELETE CASCADE,
+    attempt_id         uuid NOT NULL,
+    test_id            uuid NOT NULL,
+    test_section_id    uuid NOT NULL,
     question_id        uuid NOT NULL REFERENCES questions (id) ON DELETE RESTRICT,
     selected_option_id uuid,  -- MCQ; composite FK ở cuối bảng
     text_answer        text,  -- SPR
@@ -306,6 +334,18 @@ CREATE TABLE attempt_answers (
             OR selected_option_id IS NOT NULL
             OR text_answer IS NOT NULL
         ),
+    CONSTRAINT fk_attempt_answers_attempt_test
+        FOREIGN KEY (attempt_id, test_id)
+        REFERENCES test_attempts (id, test_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_attempt_answers_section_test
+        FOREIGN KEY (test_section_id, test_id)
+        REFERENCES test_sections (id, test_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_attempt_answers_section_question
+        FOREIGN KEY (test_section_id, question_id)
+        REFERENCES test_questions (test_section_id, question_id)
+        ON DELETE RESTRICT,
     CONSTRAINT fk_attempt_answers_selected_option
         FOREIGN KEY (question_id, selected_option_id)
         REFERENCES question_options (question_id, id)
@@ -329,9 +369,10 @@ CREATE TABLE user_review_reasons (
 -- ----------------------------------------------------------------------------
 -- 17. attempt_answer_reasons - gắn MỘT nhãn lý do cho MỘT đáp án sai.
 --     PK(attempt_answer_id): một attempt_answer mang tối đa một nhãn.
---     (Việc "chỉ gắn cho câu sai" không biểu diễn được bằng FK thuần - FK
---     không nhìn xuyên qua bảng khác - nên chặn ở tầng truy vấn R4.Q5 bằng
---     WHERE EXISTS is_correct = FALSE.)
+--     (Việc "chỉ gắn cho câu sai/bỏ trống" không biểu diễn được bằng FK
+--     thuần - FK không nhìn xuyên qua bảng khác - nên chặn ở tầng truy vấn
+--     R4.Q5 bằng WHERE EXISTS (is_correct = FALSE hoặc dòng omitted:
+--     selected_option_id IS NULL AND text_answer IS NULL).)
 --     CASCADE cả hai chiều: liên kết vô nghĩa khi đáp án hoặc nhãn bị xoá.
 -- ----------------------------------------------------------------------------
 CREATE TABLE attempt_answer_reasons (
@@ -358,6 +399,8 @@ CREATE INDEX idx_question_spr_answers_question_id
 CREATE INDEX idx_test_attempts_user_submitted  ON test_attempts (user_id, submitted_at);
 CREATE INDEX idx_test_attempts_test_id         ON test_attempts (test_id);
 CREATE INDEX idx_attempt_answers_question_id   ON attempt_answers (question_id);
+CREATE INDEX idx_attempt_answers_test_id       ON attempt_answers (test_id);
+CREATE INDEX idx_attempt_answers_test_section_id ON attempt_answers (test_section_id);
 CREATE INDEX idx_attempt_answer_reasons_reason_id
     ON attempt_answer_reasons (reason_id);
 CREATE INDEX idx_user_review_reasons_user_id   ON user_review_reasons (user_id);

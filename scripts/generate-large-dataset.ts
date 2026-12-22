@@ -6,7 +6,11 @@
  *
  * Writes `dataset.sql` (INSERTs for the 17 tables in database/schema.sql)
  * and `dataset.json` (the same rows, for manualQueries testing) into the
- * output directory (default: data/local-large, gitignored).
+ * output directory (default: data/local-large, gitignored). At small
+ * scales some tables legitimately have zero rows (e.g.
+ * --attempts-per-user 0 => no attempts/answers/reasons): those tables
+ * get a `-- <table>: no rows...` comment in the SQL instead of an
+ * INSERT, so loading the file into PostgreSQL still succeeds.
  *
  * Everything is generated locally from a seeded PRNG (mulberry32):
  * same flags => byte-identical output. Question/test content is
@@ -100,6 +104,11 @@ function parseArgs(argv: string[]): CliOptions {
     }
     if (!Number.isInteger(options.seed) || options.seed < 0) {
         throw new Error("--seed must be a non-negative integer");
+    }
+    if (options.seed > 0xffffffff) {
+        throw new Error(
+            `--seed must be <= 4294967295 (0xFFFFFFFF), got ${options.seed}; the PRNG state is 32-bit`,
+        );
     }
     return options;
 }
@@ -283,7 +292,12 @@ function generate(options: CliOptions): Tables {
         if (roleId === undefined) throw new Error(`Unknown role ${roleName}`);
         tables.user_roles.push({ user_id: id, role_id: roleId, assigned_at: createdAt });
     }
-    if (teacherIds.length === 0 && studentIds.length > 1) {
+    // Fallback teacher principal: with very small scales (e.g. --users 1)
+    // no user draws the teacher role, but teacher_groups still need a
+    // teacher_id. Reuse the first student as the group teacher principal
+    // (schema FK only requires an existing profile id). This keeps
+    // --users 1 runnable instead of emitting an undefined teacher_id.
+    if (teacherIds.length === 0 && studentIds.length > 0) {
         teacherIds.push(studentIds[0]);
     }
 
@@ -461,6 +475,10 @@ function generate(options: CliOptions): Tables {
     interface AnswerDraft {
         id: string;
         attemptId: string;
+        /** Test of the attempt (test_attempts.test_id). */
+        testId: string;
+        /** Section containing the question in that test (via test_questions). */
+        testSectionId: string;
         questionId: string;
         selectedOptionId: string | null;
         textAnswer: string | null;
@@ -527,6 +545,11 @@ function generate(options: CliOptions): Tables {
                 const draft: AnswerDraft = {
                     id: nextUuid(),
                     attemptId,
+                    // test_id from the attempt; test_section_id is the
+                    // section holding this question in that test (the
+                    // test_questions row written for meta above).
+                    testId,
+                    testSectionId: meta.sectionId,
                     questionId: meta.id,
                     selectedOptionId,
                     textAnswer,
@@ -580,9 +603,14 @@ function generate(options: CliOptions): Tables {
     }
 
     for (const draft of answerDrafts) {
+        // Key order = schema.sql column order:
+        // id, attempt_id, test_id, test_section_id, question_id,
+        // selected_option_id, text_answer, is_correct, created_at.
         tables.attempt_answers.push({
             id: draft.id,
             attempt_id: draft.attemptId,
+            test_id: draft.testId,
+            test_section_id: draft.testSectionId,
             question_id: draft.questionId,
             selected_option_id: draft.selectedOptionId,
             text_answer: draft.textAnswer,
@@ -625,7 +653,15 @@ function generate(options: CliOptions): Tables {
 // SQL / JSON output
 // ---------------------------------------------------------------------------
 
-function sqlValue(value: SqlValue): string {
+function sqlValue(value: SqlValue | undefined, context: string): string {
+    if (value === undefined) {
+        // Explicit failure instead of a cryptic TypeError downstream:
+        // an undefined cell means a generator bug (e.g. a missing FK
+        // principal at tiny scales), never a legitimate SQL value.
+        throw new Error(
+            `sqlValue: undefined value at ${context}; cannot serialise as SQL (generator bug: missing value)`,
+        );
+    }
     if (value === null) return "NULL";
     if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
     if (typeof value === "number") return String(value);
@@ -640,14 +676,20 @@ function buildSql(tables: Tables): string {
     ];
     for (const tableName of TABLE_ORDER) {
         const rows = tables[tableName];
-        if (rows.length === 0) continue;
+        if (rows.length === 0) {
+            // Zero rows at this scale (e.g. --attempts-per-user 0): no
+            // INSERT is emitted for the table, only this comment, so
+            // the file still loads into PostgreSQL.
+            lines.push(`-- ${tableName}: no rows at this scale; INSERT omitted.`, "");
+            continue;
+        }
         const columns = Object.keys(rows[0]);
         const columnList = columns.join(", ");
         const chunkSize = 500;
         for (let start = 0; start < rows.length; start += chunkSize) {
             const chunk = rows.slice(start, start + chunkSize);
             const tuples = chunk
-                .map((row) => `(${columns.map((column) => sqlValue(row[column])).join(", ")})`)
+                .map((row) => `(${columns.map((column) => sqlValue(row[column], `${tableName}.${column}`)).join(", ")})`)
                 .join(",\n  ");
             lines.push(`INSERT INTO ${tableName} (${columnList}) VALUES`, `  ${tuples};`, "");
         }

@@ -127,6 +127,14 @@ Controllers depend on application services, and services depend only on interfac
 container is the only place that constructs concrete repositories, hashers, clocks, services,
 and controllers.
 
+**Database deliverable.** Separately from the running Mongo app, `lib/database/manualQueries.ts`
+(pure TypeScript queries over plain rows) and `database/` (hand-written `schema.sql` + R1-R4 query
+files) form an independent SQL/TypeScript deliverable: they are **not wired into the Mongo
+application** (no routes or services import them). See
+[docs/database-design/](docs/database-design/) — starting with
+[APP-QUERY-AUDIT.md](docs/database-design/APP-QUERY-AUDIT.md) — for the mapping from the current
+Mongo queries to the hand-written SQL/pure functions.
+
 More detail, including a step-by-step request trace and a feature checklist, is in
 [docs/v2/ARCHITECTURE.md](docs/v2/ARCHITECTURE.md).
 
@@ -189,21 +197,27 @@ algorithm. The UI labels it as a simplified linear scale.
 
 ## Testing
 
-`npm test` runs Vitest with eight unit test files under `tests/unit/`, covering the domain and
-application layers:
+`npm test` runs Vitest with twelve unit test files under `tests/unit/`, covering the domain,
+application, and database layers:
 
-- scoring strategies and score bounds (`scoring.test.ts`)
-- attempt invariants and answer recording (`attempt.test.ts`)
-- SPR numeric equivalence and MCQ matching (`question-spr.test.ts`)
-- users, email validation, and error-log deduplication/retry (`user-and-errorlog.test.ts`)
-- Leitner scheduling (`vocab-leitner.test.ts`)
-- application services with in-memory repositories (`services.test.ts`)
+- scoring strategies and score bounds (`domain/scoring.test.ts`)
+- attempt invariants and answer recording (`domain/attempt.test.ts`)
+- SPR numeric equivalence and MCQ matching (`domain/question-spr.test.ts`)
+- users, email validation, and error-log deduplication/retry (`domain/user-and-errorlog.test.ts`)
+- Leitner scheduling (`domain/vocab-leitner.test.ts`)
+- skill mastery calculation (`domain/skill-mastery.test.ts`)
 - constructors, equality, overloading, capabilities, generics, wildcards, and binding
   (`domain/oop-foundations.test.ts`)
+- application services with in-memory repositories (`application/services.test.ts`)
 - exception chaining, opaque 500 mapping, and Observer event handling
   (`application/events-and-errors.test.ts`)
+- statistics/result insights over in-memory repositories (`application/statistics.test.ts`)
+- answer choice matching (`application/answer-matching.test.ts`)
+- pure database queries: section ordering/reordering, scoring, UTC submitted days,
+  streaks (with the optional `asOf` recency cutoff), dense-rank leaderboard, and
+  mistake/accuracy aggregates (`database/manual-queries.test.ts`)
 
-The suite contains **79 unit tests**. No database or running server is required for `npm test`.
+The suite contains **121 unit tests** across **12 test files**. No database or running server is required for `npm test`.
 `npm run check:oop` additionally verifies every file, symbol, and test named in
 [`docs/v3/OOP-CHECKLIST.md`](docs/v3/OOP-CHECKLIST.md).
 

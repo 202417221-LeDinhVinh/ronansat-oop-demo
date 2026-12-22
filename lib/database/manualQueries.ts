@@ -184,8 +184,10 @@ export function questionsInSectionOrder(
  * question: the returned list has exactly the same rows, only the two
  * positions are exchanged. Throws when the question is not in the
  * section, when `newPosition` is not held by any question in the
- * section (nothing to swap with), or when the section already holds
- * duplicate positions (a swap cannot repair that conflict).
+ * section (nothing to swap with), when the section already holds
+ * duplicate positions (a swap cannot repair that conflict), when the
+ * same question appears twice in the section, or when `newPosition`
+ * is not a positive integer.
  */
 export function moveQuestionPosition(
     list: readonly TestQuestionRow[],
@@ -193,6 +195,10 @@ export function moveQuestionPosition(
     questionId: string,
     newPosition: number,
 ): TestQuestionRow[] {
+    if (!Number.isInteger(newPosition) || newPosition <= 0) {
+        throw new Error(`newPosition must be a positive integer, got ${newPosition}`);
+    }
+
     const result: TestQuestionRow[] = [];
     for (const row of list) {
         result.push({ ...row });
@@ -201,11 +207,18 @@ export function moveQuestionPosition(
     let movingIndex = -1;
     let targetIndex = -1;
     const seenPositions = new Set<number>();
+    const seenQuestionIds = new Set<string>();
     for (let i = 0; i < result.length; i++) {
         const row = result[i];
         if (row.sectionId !== sectionId) {
             continue;
         }
+        if (seenQuestionIds.has(row.questionId)) {
+            throw new Error(
+                `Duplicate question "${row.questionId}" in section "${sectionId}"; cannot swap safely`,
+            );
+        }
+        seenQuestionIds.add(row.questionId);
         if (seenPositions.has(row.position)) {
             throw new Error(
                 `Duplicate position ${row.position} in section "${sectionId}"; cannot swap safely`,
@@ -289,6 +302,14 @@ export function scoreAttempt(
  * R2: distinct submitted days per user (`yyyy-mm-dd`, UTC).
  * Only attempts with `submittedAt != null` contribute; multiple
  * attempts on the same day collapse into one set entry.
+ *
+ * Timezone rule (explicit): days are always UTC calendar days. The
+ * timestamp is converted via `dayKeyUtc` (`toISOString`), so an
+ * offset timestamp is normalised to UTC first — e.g.
+ * `2026-01-01T01:00:00+07:00` is `2025-12-31` in UTC. There is no
+ * local-timezone or GMT+7 bucketing here (unlike the app's study
+ * heatmap); the SQL counterpart must use `AT TIME ZONE 'UTC'` cast
+ * to `date` to match (see docs/database-design/APP-QUERY-AUDIT.md).
  */
 export function submittedDaysByUser(
     attempts: readonly AttemptRow[],
@@ -313,7 +334,10 @@ export function submittedDaysByUser(
 // ---------------------------------------------------------------------------
 
 export interface StreakSummary {
-    /** Consecutive-day run ending at `lastActivity` (0 when no days). */
+    /**
+     * Consecutive-day run ending at `lastActivity` (0 when no days).
+     * With `asOf`, 0 when `lastActivity` is stale (before `asOf - 1`).
+     */
     current: number;
     /** Longest consecutive-day run anywhere in the window. */
     longest: number;
@@ -325,8 +349,23 @@ export interface StreakSummary {
  * R4: derive streaks from distinct active days (`yyyy-mm-dd`).
  * Days are sorted, duplicates removed, and a gap of more than one
  * day resets the running streak. Never stored - always derived.
+ *
+ * Optional `asOf` (a `yyyy-mm-dd` day key) is the recency cutoff,
+ * mirroring the SQL `CURRENT_DATE` check in R4.Q1-Q4:
+ * - no `asOf`: legacy behaviour, `current` is the trailing run
+ *   ending at the most recent day, however old it is;
+ * - `lastActivity` in `[asOf - 1, asOf]`: the trailing run is kept
+ *   (still active today, or active yesterday and not yet broken);
+ * - `lastActivity < asOf - 1`: `current` is 0 (stale), while
+ *   `longest`/`lastActivity` still describe the given days;
+ * - `asOf` before `lastActivity` (future-dated activity / clock
+ *   skew): not stale by the same comparison, so the trailing run is
+ *   kept unchanged — exactly what the SQL
+ *   `max_day >= CURRENT_DATE - 1` check yields for future rows.
+ *   Callers must not read this as a forward-looking projection.
  */
-export function computeStreaks(days: readonly string[]): StreakSummary {
+export function computeStreaks(days: readonly string[], asOf?: string): StreakSummary {
+    const asOfMs = asOf === undefined ? null : parseDayKey(asOf);
     const distinct = new Set<string>();
     for (const day of days) {
         parseDayKey(day);
@@ -351,7 +390,12 @@ export function computeStreaks(days: readonly string[]): StreakSummary {
         }
     }
 
-    return { current: run, longest, lastActivity: sorted[sorted.length - 1] };
+    const lastActivity = sorted[sorted.length - 1];
+    let current = run;
+    if (asOfMs !== null && parseDayKey(lastActivity) < asOfMs - MS_PER_DAY) {
+        current = 0;
+    }
+    return { current, longest, lastActivity };
 }
 
 export interface LeaderboardRow {
@@ -369,10 +413,16 @@ export interface LeaderboardRow {
  * completedAttempts desc, with DENSE ranks (tied users share a rank
  * and the next rank increments by one). Users with zero submitted
  * attempts are included with bestScore 0 and streak 0.
+ *
+ * Optional `asOf` (`yyyy-mm-dd`) is forwarded to `computeStreaks`:
+ * users whose last activity is before `asOf - 1` get
+ * `currentStreak` 0 (they still rank by score/completed counts).
+ * Without `asOf` the legacy trailing-run behaviour is kept.
  */
 export function leaderboard(
     users: readonly UserRow[],
     attempts: readonly AttemptRow[],
+    asOf?: string,
 ): LeaderboardRow[] {
     const daysByUser = submittedDaysByUser(attempts);
 
@@ -392,7 +442,7 @@ export function leaderboard(
 
     const rows: LeaderboardRow[] = [];
     for (const user of users) {
-        const streaks = computeStreaks(Array.from(daysByUser.get(user.id) ?? []));
+        const streaks = computeStreaks(Array.from(daysByUser.get(user.id) ?? []), asOf);
         rows.push({
             userId: user.id,
             rank: 0,

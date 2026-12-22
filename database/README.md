@@ -30,9 +30,19 @@ Tổng: **28 query** (R1: 6, R2: 7, R3: 7, R4: 8).
 - `uuid` + `gen_random_uuid()`, timestamp `timestamptz`, CHECK theo BR
   (position > 0, difficulty enum, points ≥ 0, time limit > 0,
   section score 200–800, total 400–1600, module_number > 0…).
-- ON DELETE: `CASCADE` cho dữ liệu con thuộc sở hữu; `RESTRICT` cho lịch sử
-  (`attempt_answers → questions`, `test_attempts → tests`); `SET NULL` cho
+- ON DELETE: `CASCADE` cho dữ liệu con thuộc sở hữu (kể cả
+  `attempt_answers → test_attempts` qua composite FK `(attempt_id, test_id)`);
+  `RESTRICT` cho lịch sử (`attempt_answers → questions/test_sections/
+  test_questions/question_options`, `test_attempts → tests`); `SET NULL` cho
   `tests.owner_user_id`. Lý do ghi trong comment từng chỗ của `schema.sql`.
+- **Composite FK thi hành BR10/BR11 tại schema:** `attempt_answers` có cột
+  `test_id`, `test_section_id` (NOT NULL) với FK ghép
+  `(attempt_id,test_id)→test_attempts`, `(test_section_id,test_id)→test_sections`,
+  `(test_section_id,question_id)→test_questions`, giữ nguyên
+  `(question_id,selected_option_id)→question_options`. Muốn có các đích FK
+  này, `test_attempts` và `test_sections` có thêm `UQ(id, test_id)` (superkey
+  có chủ đích). Câu ngoài đề của attempt hoặc `test_section_id` sai đều bị
+  INSERT chặn ở tầng schema — xem R2.Q2/Q3 về cách suy ra hai cột này.
 
 ## Ánh xạ R → BR → query
 
@@ -62,10 +72,56 @@ Tổng: **28 query** (R1: 6, R2: 7, R3: 7, R4: 8).
 | R4 | Q2 | BR-PERS-02 | Streak mọi học sinh |
 | R4 | Q3 | BR-PERS-03 | Leaderboard hệ thống: best score ↓, streak ↓, attempts ↓, `DENSE_RANK`, gồm học sinh 0 attempt |
 | R4 | Q4 | BR-PERS-04 | Leaderboard trong một lớp |
-| R4 | Q5 | BR-PERS-05 | Gắn nhãn sai cho attempt_answer sai (chặn câu đúng/gắn trùng bằng WHERE EXISTS + PK) |
+| R4 | Q5 | BR-PERS-05 | Gắn nhãn cho attempt_answer sai **hoặc omitted/bỏ trống** (chặn câu đúng/gắn trùng; Bước 0 tạo dòng đáp án trống khi omitted chưa có dòng) |
 | R4 | Q6 | BR-PERS-06 | Bỏ nhãn |
 | R4 | Q7 | BR-PERS-07 | Analytics giáo viên/lớp: sĩ số, tỉ lệ nộp đúng hạn, avg/max score |
 | R4 | Q8 | BR-PERS-08 | 3 kỹ năng sai nhiều nhất của lớp (GROUP BY domain, skill, LIMIT 3) |
+
+### Ánh xạ Query → BR01–BR20 (theo `docs/database-design/01-BUSINESS-AND-BR.md`)
+
+Mã `BR-EXAM-*` / `BR-SCORE-*` / `BR-USER-*` / `BR-PERS-*` ở trên là mã cũ trong header từng query; cột này ánh xạ tường minh sang số BR01–BR20 hiện hành (một query có thể phụng sự nhiều BR — liệt kê BR chính trước):
+
+| Query | Mã cũ trong header | BR01–BR20 |
+| --- | --- | --- |
+| R1.Q1 | BR-EXAM-01 | BR05 |
+| R1.Q2 | BR-EXAM-02 | BR04, BR05 |
+| R1.Q3 | BR-EXAM-03 | BR07 (ẩn đáp án khi thi: tầng ứng dụng) |
+| R1.Q4 | BR-EXAM-04 | BR08 |
+| R1.Q5 | BR-EXAM-05 | BR03, BR04 |
+| R1.Q6 | BR-EXAM-06 | BR04 |
+| R2.Q1 | BR-SCORE-01 | BR09 |
+| R2.Q2 | BR-SCORE-02 | BR10, BR11 (composite FK) |
+| R2.Q3 | BR-SCORE-03 | BR08, BR11 |
+| R2.Q4 | BR-SCORE-04 | BR07, BR08, BR12 |
+| R2.Q5 | BR-SCORE-05 | BR09 |
+| R2.Q6 | BR-SCORE-06 | BR20 (báo cáo cá nhân), BR12 |
+| R2.Q7 | BR-SCORE-07 | BR09 |
+| R3.Q1 | BR-USER-01 | BR01 |
+| R3.Q2 | BR-USER-02 | BR02 |
+| R3.Q3 | BR-USER-03 | BR02, BR14 (quan hệ *creates* trong ER khái niệm) |
+| R3.Q4 | BR-USER-04 | BR13, BR14 (quan hệ *joins*) |
+| R3.Q5 | BR-USER-05 | BR13 |
+| R3.Q6 | BR-USER-06 | BR14 |
+| R3.Q7 | BR-USER-07 | BR14 |
+| R4.Q1 | BR-PERS-01 | BR19 |
+| R4.Q2 | BR-PERS-02 | BR19 |
+| R4.Q3 | BR-PERS-03 | BR20 (leaderboard global), BR19 |
+| R4.Q4 | BR-PERS-04 | BR20 (leaderboard classroom), BR19 |
+| R4.Q5 | BR-PERS-05 | BR17 (nền cho BR15/BR16 derived/app-level) |
+| R4.Q6 | BR-PERS-06 | BR17 |
+| R4.Q7 | BR-PERS-07 | BR20 (tổng hợp lớp), BR13 (on-time theo due_date) |
+| R4.Q8 | BR-PERS-08 | BR20 (tổng hợp lớp) |
+
+### Thi hành ở tầng ứng dụng (schema SQL không biểu diễn được)
+
+Các ràng buộc sau **không** có trong DDL và phải do tầng ứng dụng (hoặc quy ước truy vấn đã ghi ở header R2/R3) bảo đảm — xem thêm chú thích trong header `queries/R2-attempts-scoring.sql` và `queries/R3-users-classrooms.sql`:
+
+- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (tạo lớp ⇒ teacher, ghi danh ⇒ student, thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không.
+- **Hạn nộp (deadline, BR13):** `test_group_assignments.due_date` chỉ là cột lưu hạn; không có CHECK/trigger chặn nộp sau hạn. Chính sách nộp muộn là của ứng dụng; R4.Q7 chỉ *đo* tỉ lệ đúng hạn.
+- **Vòng đời attempt (BR09):** nộp đúng một lần, sau nộp không ghi/sửa `attempt_answers` — schema không có CHECK nào chặn UPDATE sau `submitted_at`.
+- **Ẩn đáp án khi đang thi** (`exam_mode`, R1.Q3): CASE trong truy vấn, không phải ràng buộc schema.
+- **Phân loại MCQ/SPR nhất quán sâu hơn `question_type`:** ví dụ câu MCQ không có SPR accepted answers — schema CHECK `question_type` và tách bảng đáp án, việc nhất quán thuộc tầng ứng dụng.
+- **Error-log dedup/`resolved` (BR15/BR16):** derived/app-level, không có bảng/cột riêng trong SQL (xem `01-BUSINESS-AND-BR.md`). **Từ vựng (BR18)** thuộc app Mongo, ngoài 17 bảng này.
 
 ## Cách chạy bằng psql (local)
 

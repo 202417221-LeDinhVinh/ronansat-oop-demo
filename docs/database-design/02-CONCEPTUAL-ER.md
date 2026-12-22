@@ -17,12 +17,12 @@ Sơ đồ máy đọc được: `er/conceptual-er.mmd` chứa (a) mô tả Chen 
 
 | Thực thể (Chen: hình chữ nhật) | Thuộc tính (Chen: hình oval) | Ghi chú khái niệm |
 | --- | --- | --- |
-| **User** | `user id` (định danh của chính User), email, tên hiển thị | Vai trò **không** là thuộc tính của User; thể hiện qua quan hệ *has-role* tới Role. |
-| **Role** | `role name` (student / teacher / admin) | Một User có nhiều Role. |
-| **Classroom** | `classroom id`, tên lớp, mã tham gia | Lớp do giáo viên tổ chức; học sinh tham gia qua quan hệ membership (mô tả trong quan hệ *has-member*). |
+| **User** | `user id` (định danh của chính User), email, tên hiển thị | Vai trò **không** là thuộc tính của User; thể hiện qua quan hệ *has-role* tới Role. User chuyên biệt hoá **overlapping** thành Teacher/Student/Admin theo tập role (mục 3). |
+| **Role** | `role name` (student / teacher / admin) | Một User có nhiều Role; tập role quyết định User thuộc lớp con nào. |
+| **Classroom** | `classroom id`, tên lớp | Lớp do giáo viên tổ chức; học sinh tham gia qua quan hệ *joins* — ghi danh do teacher quản lý ở tầng ứng dụng, **không có mã tham gia/`join_code`** trong mô hình này. |
 | **Test** | `test id` (định danh của chính Test), tiêu đề, chế độ (full-length / sectional), trạng thái | `position` **không** thuộc Test. |
 | **TestSection** (Module) | `section id`, tên section (Reading & Writing / Math...), thứ tự section trong Test | Một module của một Test. |
-| **Question** | `question id` (định danh của chính Question), nội dung, domain, skill, độ khó, lời giải | Chuyên biệt hoá MCQ / SPR (mục 3). `position` **không** thuộc Question. |
+| **Question** | `question id` (định danh của chính Question), nội dung, domain, skill, độ khó, lời giải | Chuyên biệt hoá MCQ / SPR (mục 4). `position` **không** thuộc Question. |
 | **Option** | `option id`, nhãn (A/B/C/D), nội dung phương án | Thuộc đúng một MCQ. |
 | **AcceptedAnswer** | `accepted answer id`, giá trị số (nhị phân `0.5 = .5 = 1/2`) | Thuộc đúng một SPR. |
 | **TestAttempt** | `attempt id`, trạng thái (đang làm / đã nộp), thời điểm nộp, điểm quy đổi (suy ra khi nộp) | Một lần làm bài của một User trên một Test. |
@@ -39,8 +39,8 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
 | Quan hệ (hình thoi) | Hai đầu và bội số | Ý nghĩa nghiệp vụ |
 | --- | --- | --- |
 | *has-role* | User (1) — **nhiều–nhiều** — Role (1) với nhiều User | User mang vai trò qua quan hệ này; một user có thể vừa là Student vừa là Teacher. |
-| *owns / manages* | User(Teacher) (1) — **một–nhiều** — Classroom | Mỗi lớp do đúng một giáo viên quản lý; giáo viên quản lý nhiều lớp. |
-| *has-member* | Classroom (1) — **nhiều–nhiều** — User(Student) | Học sinh tham gia lớp; thuộc tính của quan hệ: vai trò trong lớp / thời điểm tham gia (nếu mô hình hoá). |
+| *creates* | User(Teacher) (1) — **một–nhiều** — Classroom | Mỗi lớp do đúng một giáo viên tạo/quản lý (*owns/manages*); một giáo viên tạo nhiều lớp. (Tên quan hệ theo sketch của cô: Teacher *creates* Classroom.) |
+| *joins* | User(Student) (1) — **nhiều–nhiều** — Classroom | Học sinh tham gia lớp qua quan hệ *joins* (membership); thuộc tính của quan hệ: thời điểm tham gia. Việc ghi danh được **teacher quản lý**/ghi nhận ở tầng ứng dụng — không có `join_code` tự tham gia. (Tên quan hệ theo sketch của cô: Student *joins* Classroom.) |
 | *assigned* | Classroom (1) — **nhiều–nhiều** — Test | Giáo viên giao Test cho lớp; thuộc tính của quan hệ: deadline. |
 | *has-section* | Test (1) — **một–nhiều** — TestSection | Test gồm các module theo thứ tự; mỗi section thuộc đúng một Test. |
 | ***contains*** | TestSection (1) — **nhiều–nhiều** — Question (1) | **Thuộc tính của quan hệ: `position`** — mỗi cặp section–question có một position; trong một module không trùng position, module khác trùng được. (Mermaid không vẽ thuộc tính quan hệ được nên quan hệ này được mô tả thêm bằng một association `TEST_SECTION_QUESTION` trong `er/conceptual-er.mmd` kèm chú thích — xem mục 4.) |
@@ -58,7 +58,25 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
 
 **Streak không xuất hiện trong ER khái niệm.** Streak không phải thực thể độc lập: nó là giá trị suy ra từ các ngày nộp bài của TestAttempt (xem BR19). Đưa Streak thành hình chữ nhật sẽ sai bản chất nghiệp vụ — nó không tồn tại độc lập ngoài các TestAttempt đã nộp.
 
-## 3. Chuyên biệt hoá Question: MCQ / SPR
+## 3. Chuyên biệt hoá User: Teacher / Student / Admin (overlapping, total theo tập role)
+
+```
+                        User (supertype)
+        ( user id, email, tên hiển thị — KHÔNG có thuộc tính role )
+        has-role -> Role {student, teacher, admin}
+                              │  overlapping - không disjoint
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+           Teacher         Student          Admin
+     (những User có     (những User có    (những User có
+      role teacher)      role student)     role admin)
+```
+
+- Chuyên biệt hoá **overlapping** (khác hẳn Question ở mục 4): một User có thể thuộc **đồng thời nhiều lớp con** — ví dụ một người vừa là Teacher (tạo lớp, giao bài) vừa là Student (tự luyện) — vì tư cách đi theo quan hệ *has-role* tới Role (BR02), không phải thuộc tính phân loại đơn trị trên User. Không có ràng buộc "đúng một loại" như MCQ/SPR.
+- **Total theo tập role:** ở mức khái niệm, mọi tài khoản được dùng đều thuộc ít nhất một lớp con, được xác định bởi **tập role không rỗng** của chính User đó đối với Role {student, teacher, admin}: `{student}` → Student; `{teacher, student}` → Teacher ∧ Student; `{admin, teacher}` → Admin ∧ Teacher… Không có thuộc tính phân biệt (discriminant) riêng trên User — "total" ở đây có nghĩa là hợp của các lớp con bao phủ tập User theo tập role, chứ không phải một phân hoạch disjoint. (Ở tầng vật lý, một `profiles` chưa gán role nào vẫn tồn tại được trong `user_roles` trống — việc tài khoản phải có role trước khi dùng là quy ước tầng ứng dụng, xem `03-ER-TO-RELATIONAL-FD.md`.)
+- Hai quan hệ then chốt gắn với lớp con (theo sketch của cô): **Teacher *creates* Classroom (1–N)** — mỗi Classroom do đúng một Teacher tạo/quản lý; **Student *joins* Classroom (M–N)** — một Student tham gia nhiều lớp, một lớp chứa nhiều Student, qua quan hệ *joins* (membership). Teacher cũng quản lý việc ghi danh đó ở tầng ứng dụng.
+
+## 4. Chuyên biệt hoá Question: MCQ / SPR
 
 ```
                     Question
@@ -77,14 +95,14 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
 - MCQ liên kết *has-option* tới Option; SPR liên kết *has-accepted-answer* tới AcceptedAnswer.
 - Cả hai loại đều tham gia quan hệ *contains* với TestSection (thuộc tính `position` trên quan hệ).
 
-## 4. Sơ đồ Chen dạng text
+## 5. Sơ đồ Chen dạng text
 
 ```
    (User)────◇has-role◇────(Role)
       │
-      │ owns/manages (1–N)                     ┌─────────────┐
-      ▼                                        │  VocabDeck  │──◇belongs-to◇──(VocabCard)
-   (Classroom)──◇has-member◇──(User: Student)  └─────────────┘        │
+       │ creates (1–N)                          ┌─────────────┐
+       ▼                                        │  VocabDeck  │──◇belongs-to◇──(VocabCard)
+   (Classroom)──◇joins◇──(User: Student)        └─────────────┘        │
       │                                    (1–N)                       ▼
       │ assigned (N–N, deadline)                              ◇reviewed-in◇
       ▼                                                              │
@@ -107,7 +125,7 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
 
 Mermaid: `er/conceptual-er.mmd` chứa bản này dưới dạng `erDiagram` (Crow's foot) để vẽ nhanh bằng công cụ; riêng quan hệ *contains* có kèm thực thể liên kết `TEST_SECTION_QUESTION` với thuộc tính `position` như một association mô tả, kèm chú thích trong file — vì Crow's foot không có chỗ cho thuộc tính quan hệ. **Bản Chen ở trên là bản chính.**
 
-## 5. Những gì cố ý không có trong ER khái niệm
+## 6. Những gì cố ý không có trong ER khái niệm
 
 Để ER này không trượt về "thiên implement" (lưu ý mục 3 của cô), cố ý **không** đưa vào:
 
@@ -115,5 +133,7 @@ Mermaid: `er/conceptual-er.mmd` chứa bản này dưới dạng `erDiagram` (Cr
 - Thuộc tính `position` gắn vào Test hay Question — nó là thuộc tính của quan hệ *contains*.
 - Thực thể `Streak` / `user_streaks` — streak suy ra.
 - Bảng tách 1-1 cho MCQ/SPR hay cho AttemptAnswer vì hiệu năng: chuyên biệt hoá ở mức khái niệm là đủ; tầng vật lý quyết định cách lưu (xem `03-ER-TO-RELATIONAL-FD.md`).
+- Thuộc tính `role` đơn trị trên User và mã tham gia lớp (`join_code`): vai trò đi qua *has-role* (chuyên biệt hoá User overlapping theo tập role, mục 3), ghi danh lớp do teacher quản lý qua quan hệ *joins*.
+- Bảng vật lý cho VocabDeck/VocabCard/CardReview: ba thực thể này là khái niệm của ứng dụng Mongo hiện tại, **ngoài 17 bảng OTAS** của deliverable SQL — ở đây chỉ mô hình hoá tương tác khái niệm, không khẳng định đã map sang SQL.
 
 Quyết định implement (17 bảng, `test_questions` thay `section_id`/`position` trên `questions`, composite FK cho BR10/BR11, streak bằng truy vấn gaps-and-islands) nằm hoàn toàn ở tài liệu ánh xạ.

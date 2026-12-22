@@ -11,6 +11,9 @@
 --   * Q1 và Q3 TỰ CHỨA logic gaps-and-islands viết lại trong chính query,
 --     không tham chiếu bảng streak hay một CTE dùng chung ở file khác.
 --   * Chỉ tính ngày ĐÃ NỘP (submitted_at IS NOT NULL).
+--   * Ngày/streak tính theo UTC tường minh ((submitted_at AT TIME ZONE
+--     'UTC')::date, (now() AT TIME ZONE 'UTC')::date), không phụ thuộc
+--     TimeZone của phiên PostgreSQL; khớp lib/database/manualQueries.ts.
 -- Quy ước tham số: literal mẫu kèm tên tham số (:user_id, :group_id…).
 -- ============================================================================
 
@@ -23,7 +26,7 @@
 -- Tham số: :user_id = '11111111-1111-1111-1111-111111111111'
 -- ----------------------------------------------------------------------------
 WITH distinct_days AS (
-    SELECT DISTINCT ta.submitted_at::date AS day
+    SELECT DISTINCT (ta.submitted_at AT TIME ZONE 'UTC')::date AS day
     FROM test_attempts ta
     WHERE ta.user_id = '11111111-1111-1111-1111-111111111111'::uuid  -- :user_id
       AND ta.submitted_at IS NOT NULL
@@ -53,7 +56,7 @@ SELECT
         SELECT r.run_length
         FROM runs r, bounds b
         WHERE r.run_end_day = b.last_day
-          AND b.last_day >= CURRENT_DATE - 1  -- chuỗi chưa đứt quá 1 ngày
+          AND b.last_day >= (now() AT TIME ZONE 'UTC')::date - 1  -- chuỗi chưa đứt quá 1 ngày
     ), 0) AS current_streak_days
 FROM profiles p
 WHERE p.id = '11111111-1111-1111-1111-111111111111'::uuid;  -- :user_id
@@ -62,6 +65,7 @@ WHERE p.id = '11111111-1111-1111-1111-111111111111'::uuid;  -- :user_id
 -- R4.Q2 | BR-PERS-02 | Streak của mọi học sinh (cùng logic gaps-and-islands,
 -- chia theo user; học sinh 0 attempt vẫn xuất hiện với streak = 0).
 -- "Học sinh" = profile có role 'student'.
+-- Tham số: không có (toàn bộ profile có role 'student').
 -- ----------------------------------------------------------------------------
 WITH students AS (
     SELECT p.id AS user_id, p.username
@@ -70,7 +74,7 @@ WITH students AS (
     JOIN roles r       ON r.id = ur.role_id AND r.name = 'student'
 ),
 distinct_days AS (
-    SELECT DISTINCT ta.user_id, ta.submitted_at::date AS day
+    SELECT DISTINCT ta.user_id, (ta.submitted_at AT TIME ZONE 'UTC')::date AS day
     FROM test_attempts ta
     JOIN students s ON s.user_id = ta.user_id
     WHERE ta.submitted_at IS NOT NULL
@@ -106,7 +110,7 @@ current_per_user AS (
     FROM runs r
     JOIN last_day ld
       ON ld.user_id = r.user_id AND r.run_end_day = ld.max_day
-    WHERE ld.max_day >= CURRENT_DATE - 1
+    WHERE ld.max_day >= (now() AT TIME ZONE 'UTC')::date - 1
 )
 SELECT
     s.user_id,
@@ -128,6 +132,7 @@ ORDER BY current_streak_days DESC, longest_streak_days DESC, s.username;
 -- bảng (LEFT JOIN, best_score NULL, streak/attempts = 0) nhờ dựa trên tập
 -- students chứ không phải tập attempts.
 -- Logic gaps-and-islands tính lại NGAY trong query này (không bảng streak).
+-- Tham số: không có (toàn bộ profile có role 'student').
 -- ----------------------------------------------------------------------------
 WITH students AS (
     SELECT p.id AS user_id, p.username
@@ -145,7 +150,7 @@ attempt_stats AS (
     GROUP BY ta.user_id
 ),
 distinct_days AS (
-    SELECT DISTINCT ta.user_id, ta.submitted_at::date AS day
+    SELECT DISTINCT ta.user_id, (ta.submitted_at AT TIME ZONE 'UTC')::date AS day
     FROM test_attempts ta
     JOIN students s ON s.user_id = ta.user_id
     WHERE ta.submitted_at IS NOT NULL
@@ -176,7 +181,7 @@ current_streak_per_user AS (
     FROM runs r
     JOIN last_day ld
       ON ld.user_id = r.user_id AND r.run_end_day = ld.max_day
-    WHERE ld.max_day >= CURRENT_DATE - 1
+    WHERE ld.max_day >= (now() AT TIME ZONE 'UTC')::date - 1
 ),
 base AS (
     SELECT
@@ -229,7 +234,7 @@ attempt_stats AS (
     GROUP BY ta.user_id
 ),
 distinct_days AS (
-    SELECT DISTINCT ta.user_id, ta.submitted_at::date AS day
+    SELECT DISTINCT ta.user_id, (ta.submitted_at AT TIME ZONE 'UTC')::date AS day
     FROM test_attempts ta
     JOIN members m ON m.user_id = ta.user_id
     WHERE ta.submitted_at IS NOT NULL
@@ -260,7 +265,7 @@ current_streak_per_user AS (
     FROM runs r
     JOIN last_day ld
       ON ld.user_id = r.user_id AND r.run_end_day = ld.max_day
-    WHERE ld.max_day >= CURRENT_DATE - 1
+    WHERE ld.max_day >= (now() AT TIME ZONE 'UTC')::date - 1
 ),
 base AS (
     SELECT
@@ -292,16 +297,57 @@ ORDER BY best_score DESC NULLS LAST,
          username;
 
 -- ----------------------------------------------------------------------------
--- R4.Q5 | BR-PERS-05 | Gắn nhãn sai cho một attempt_answer SAI.
+-- R4.Q5 | BR-PERS-05 | Gắn nhãn sai cho một attempt_answer SAI hoặc BỎ TRỐNG.
+-- Điều kiện gắn nhãn được nới từ "chỉ is_correct = FALSE" thành:
+--   (aa.is_correct IS FALSE
+--    OR (aa.selected_option_id IS NULL AND aa.text_answer IS NULL))
+-- tức câu sai (đã chấm) HOẶC câu omitted/bỏ trống (dòng đáp án trống,
+-- is_correct vẫn NULL theo CHECK correct_requires_answer). Câu đúng
+-- (is_correct = TRUE, có đáp án) vẫn bị chặn trong cả hai nhánh.
+-- Lưu ý omitted: nếu câu omitted chưa có dòng attempt_answers nào (học
+-- sinh bỏ qua câu mà app không tạo dòng trống) thì chưa có gì để gắn nhãn
+-- - phải tạo dòng đáp án trống trước (Bước 0 dưới đây, cùng cơ chế suy ra
+-- test_id/test_section_id như R2.Q2/Q3). Bước 0 chỉ tạo dòng khi attempt
+-- chưa có dòng nào cho question đó (NOT EXISTS); nếu dòng đã tồn tại
+-- (đã trả lời hoặc đã là omitted) thì bỏ qua bước này và gắn nhãn trực
+-- tiếp bằng id của dòng hiện có.
 -- Ba lớp chặn:
---   (1) WHERE EXISTS: đáp án phải is_correct = FALSE (câu đúng không gắn
---       được) VÀ reason phải thuộc đúng chủ sở hữu của attempt;
+--   (1) điều kiện sai/omitted ở trên (câu đúng không gắn được) VÀ reason
+--       phải thuộc đúng chủ sở hữu của attempt (WHERE EXISTS thứ hai);
 --   (2) PK(attempt_answer_id) + ON CONFLICT DO NOTHING: gắn trùng là no-op.
 -- Nếu điều kiện (1) không thỏa, INSERT SELECT không sinh dòng nào - không
 -- lỗi, không gắn nhầm (giống semantics "không đủ điều kiện thì bỏ qua").
 -- Tham số: :attempt_answer_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 --          :reason_id         = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+--          (Bước 0) :attempt_id      = '55555555-5555-5555-5555-555555555555'
+--                     :test_id         = '22222222-2222-2222-2222-222222222222'
+--                     :test_section_id = '33333333-3333-3333-3333-333333333333'
+--                     :question_id     = '44444444-4444-4444-4444-444444444445'
 -- ----------------------------------------------------------------------------
+-- Bước 0: tạo dòng đáp án trống (omitted, taggable) nếu chưa có dòng nào
+-- cho (attempt, question) này - chỉ cần khi app chưa tạo sẵn dòng trống.
+INSERT INTO attempt_answers (id, attempt_id, test_id, test_section_id, question_id)
+SELECT
+    'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid,     -- :attempt_answer_id
+    ta.id,                                            -- :attempt_id
+    ta.test_id,                                       -- suy ra từ attempt
+    tq.test_section_id,                               -- suy ra từ test_questions
+    tq.question_id                                    -- :question_id
+FROM test_attempts ta
+JOIN test_sections ts
+  ON ts.id = '33333333-3333-3333-3333-333333333333'::uuid  -- :test_section_id
+ AND ts.test_id = ta.test_id
+JOIN test_questions tq
+  ON tq.test_section_id = ts.id
+ AND tq.question_id = '44444444-4444-4444-4444-444444444445'::uuid  -- :question_id
+WHERE ta.id = '55555555-5555-5555-5555-555555555555'::uuid  -- :attempt_id
+  AND ta.test_id = '22222222-2222-2222-2222-222222222222'::uuid  -- :test_id
+  AND NOT EXISTS (
+        SELECT 1 FROM attempt_answers aa0
+        WHERE aa0.attempt_id = ta.id AND aa0.question_id = tq.question_id
+  )
+RETURNING id, attempt_id, test_id, test_section_id, question_id, selected_option_id, text_answer, is_correct, created_at;
+
 INSERT INTO attempt_answer_reasons (attempt_answer_id, reason_id)
 SELECT aa.id, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid  -- :reason_id
 FROM attempt_answers aa
@@ -310,7 +356,10 @@ WHERE aa.id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid  -- :attempt_answer_i
         SELECT 1
         FROM test_attempts ta
         WHERE ta.id = aa.attempt_id
-          AND aa.is_correct IS FALSE  -- chỉ gắn nhãn cho đáp án sai
+          AND (
+                aa.is_correct IS FALSE  -- đáp án sai đã chấm
+                OR (aa.selected_option_id IS NULL AND aa.text_answer IS NULL)  -- omitted/bỏ trống
+              )
   )
   AND EXISTS (
         SELECT 1

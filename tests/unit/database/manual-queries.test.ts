@@ -84,6 +84,30 @@ describe("R1 questionsInSectionOrder / moveQuestionPosition", () => {
         ];
         expect(() => moveQuestionPosition(conflicted, "s1", "q1", 2)).toThrow(/Duplicate position 1/);
     });
+
+    it("throws when the same question appears twice in the same section", () => {
+        const duplicated: TestQuestionRow[] = [
+            { sectionId: "s1", questionId: "q1", position: 1 },
+            { sectionId: "s1", questionId: "q1", position: 2 },
+            { sectionId: "s1", questionId: "q2", position: 3 },
+        ];
+        expect(() => moveQuestionPosition(duplicated, "s1", "q1", 3)).toThrow(/Duplicate question "q1"/);
+        // Same question id in a *different* section is not a conflict.
+        const acrossSections: TestQuestionRow[] = [
+            { sectionId: "s1", questionId: "q1", position: 1 },
+            { sectionId: "s1", questionId: "q2", position: 2 },
+            { sectionId: "s2", questionId: "q1", position: 1 },
+        ];
+        expect(() => moveQuestionPosition(acrossSections, "s1", "q1", 2)).not.toThrow();
+    });
+
+    it("throws when newPosition is not a positive integer", () => {
+        for (const bad of [0, -1, 1.5, Number.NaN]) {
+            expect(() => moveQuestionPosition(testQuestions, "s-math-1", "q1", bad)).toThrow(
+                /positive integer/,
+            );
+        }
+    });
 });
 
 describe("R2 scoreAttempt / submittedDaysByUser", () => {
@@ -123,6 +147,17 @@ describe("R2 scoreAttempt / submittedDaysByUser", () => {
         expect(Array.from(days.get("u1") ?? [])).toEqual(["2026-01-01", "2026-01-02"]);
         expect(Array.from(days.get("u2") ?? [])).toEqual(["2026-01-03"]);
     });
+
+    it("buckets offset timestamps by UTC day, not by their local offset day", () => {
+        // 2026-01-01T01:00 at +07:00 is 2025-12-31T18:00Z in UTC.
+        const attempts: AttemptRow[] = [
+            attempt({ id: "a1", userId: "u1", submittedAt: "2026-01-01T01:00:00+07:00" }),
+            // 2026-01-01T23:00 at -02:00 is 2026-01-02T01:00Z in UTC.
+            attempt({ id: "a2", userId: "u1", submittedAt: "2026-01-01T23:00:00-02:00" }),
+        ];
+        const days = submittedDaysByUser(attempts);
+        expect(Array.from(days.get("u1") ?? [])).toEqual(["2025-12-31", "2026-01-02"]);
+    });
 });
 
 describe("R4 computeStreaks", () => {
@@ -143,6 +178,42 @@ describe("R4 computeStreaks", () => {
 
     it("empty input yields zero streaks", () => {
         expect(computeStreaks([])).toEqual({ current: 0, longest: 0, lastActivity: null });
+    });
+
+    it("with asOf: a stale last activity zeroes current but keeps longest/lastActivity", () => {
+        // Last activity 2026-01-03 is before asOf-1 (2026-01-09).
+        const streaks = computeStreaks(["2026-01-01", "2026-01-02", "2026-01-03"], "2026-01-10");
+        expect(streaks).toEqual({ current: 0, longest: 3, lastActivity: "2026-01-03" });
+        // Without asOf the legacy behaviour keeps the trailing run.
+        expect(computeStreaks(["2026-01-01", "2026-01-02", "2026-01-03"]).current).toBe(3);
+    });
+
+    it("with asOf: lastActivity equal to asOf keeps the trailing run", () => {
+        const streaks = computeStreaks(["2026-01-08", "2026-01-09", "2026-01-10"], "2026-01-10");
+        expect(streaks).toEqual({ current: 3, longest: 3, lastActivity: "2026-01-10" });
+    });
+
+    it("with asOf: lastActivity equal to asOf-1 keeps the trailing run", () => {
+        const streaks = computeStreaks(["2026-01-08", "2026-01-09"], "2026-01-10");
+        expect(streaks).toEqual({ current: 2, longest: 2, lastActivity: "2026-01-09" });
+        // Boundary just past it: asOf-2 is stale.
+        expect(computeStreaks(["2026-01-08"], "2026-01-10").current).toBe(0);
+        // Empty input stays zero even with a valid asOf.
+        expect(computeStreaks([], "2026-01-10")).toEqual({ current: 0, longest: 0, lastActivity: null });
+    });
+
+    it("with asOf before lastActivity: future activity is not stale, trailing run kept", () => {
+        // Documented choice (mirrors the SQL `>= CURRENT_DATE - 1`
+        // check): days after asOf cannot make the streak stale, so
+        // the full trailing run is kept. Callers must not treat this
+        // as a projection/expectation for a past asOf.
+        const streaks = computeStreaks(["2026-01-01", "2026-01-02", "2026-01-03"], "2026-01-01");
+        expect(streaks).toEqual({ current: 3, longest: 3, lastActivity: "2026-01-03" });
+    });
+
+    it("rejects a malformed asOf day key", () => {
+        expect(() => computeStreaks(["2026-01-01"], "10/01/2026")).toThrow(/Invalid/);
+        expect(() => computeStreaks([], "2026-02-30")).toThrow(/Invalid/);
     });
 
     it("rejects malformed day keys", () => {
@@ -206,6 +277,29 @@ describe("R4 leaderboard (dense rank)", () => {
             completedAttempts: 0,
             lastActivity: null,
         });
+    });
+
+    it("forwards asOf: stale user gets currentStreak 0 but keeps longest/lastActivity", () => {
+        const attempts: AttemptRow[] = [
+            submitted("a1", "u-top", 1000, "2026-01-01"),
+            submitted("a2", "u-top", 1000, "2026-01-02"),
+            submitted("a3", "u-tie-a", 1000, "2026-01-09"),
+            submitted("a4", "u-tie-a", 1000, "2026-01-10"),
+        ];
+        const board = leaderboard(users.slice(0, 2), attempts, "2026-01-10");
+        const byUser = new Map(board.map((r) => [r.userId, r]));
+        // Stale (last activity 2026-01-02, before asOf-1 = 2026-01-09).
+        expect(byUser.get("u-top")).toMatchObject({
+            currentStreak: 0,
+            longestStreak: 2,
+            lastActivity: "2026-01-02",
+        });
+        expect(byUser.get("u-tie-a")).toMatchObject({ currentStreak: 2, longestStreak: 2 });
+        // Same best score: the fresh streak now wins the tie-break.
+        expect(board.map((r) => r.userId)).toEqual(["u-tie-a", "u-top"]);
+        // Without asOf the stale user keeps the trailing run (legacy).
+        const legacy = leaderboard(users.slice(0, 2), attempts);
+        expect(legacy.find((r) => r.userId === "u-top")?.currentStreak).toBe(2);
     });
 
     it("breaks equal best scores by current streak before completed count", () => {

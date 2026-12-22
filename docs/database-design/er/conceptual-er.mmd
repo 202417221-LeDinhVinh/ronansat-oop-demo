@@ -5,8 +5,10 @@
 %%
 %% Phần 1: mô tả Chen dạng text (nguồn sự thật)
 %%   [User] --has-role(N-N)--> [Role]
-%%   [User:Teacher] --owns/manages(1-N)--> [Classroom]
-%%   [Classroom] --has-member(N-N)--> [User:Student]
+%%   User chuyen biet hoa OVERLAPPING thanh Teacher/Student/Admin theo tap role
+%%   (mot nguoi nhieu role, BR02); total theo tap role khong rong.
+%%   [User:Teacher] --creates(1-N)--> [Classroom]
+%%   [User:Student] --joins(N-N)--> [Classroom]  (ghi danh do teacher quan ly, khong join_code)
 %%   [Classroom] --assigned(N-N, thuộc tính quan hệ: deadline)--> [Test]
 %%   [Test] --has-section(1-N)--> [TestSection]
 %%   [TestSection] --contains(N-N, thuộc tính quan hệ: position)--> [Question]
@@ -57,7 +59,6 @@ erDiagram
     Classroom {
         string classroom_id
         string name
-        string join_code
     }
     Test {
         string test_id "dinh danh cua chinh Test - position khong thuoc Test"
@@ -102,9 +103,9 @@ erDiagram
     AttemptAnswer {
         string attempt_answer_id
         string chosen_option_id "chi MCQ"
-        string spr_value "chi SPR"
-        boolean is_omitted
-        boolean is_correct "cham khi nop"
+        string text_answer "chi SPR"
+        boolean omitted "suy ra: khong co lua chon va khong co text"
+        boolean is_correct "cham khi nop, NULL khi chua cham"
     }
     MistakeLabel {
         string label_id
