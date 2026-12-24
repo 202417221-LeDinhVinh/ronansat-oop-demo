@@ -9,13 +9,16 @@
 --   * Yêu cầu: PostgreSQL 13+ (gen_random_uuid() là hàm lõi từ PG13; vẫn bật
 --     pgcrypto cho tương thích ngược).
 --
--- 17 bảng vật lý:
+-- 17 bảng vật lý (khái niệm OTAS):
 --   profiles, roles, user_roles,
 --   teacher_groups, group_memberships, test_group_assignments,
 --   tests, test_sections, questions, test_questions,
 --   question_options, question_correct_options, question_spr_accepted_answers,
 --   test_attempts, attempt_answers,
 --   user_review_reasons, attempt_answer_reasons
+--
+-- Bảng phụ lục của ỨNG DỤNG DEMO (ngoài 17 bảng OTAS, xem ghi chú ở mục 18):
+--   error_log_entries
 --
 -- CỐ Ý KHÔNG CÓ:
 --   * Bảng user_streaks và trigger streak. "Streak" là truy vấn DẪN XUẤT,
@@ -124,6 +127,10 @@ CREATE TABLE tests (
     owner_user_id uuid REFERENCES profiles (id) ON DELETE SET NULL,
     status        text NOT NULL DEFAULT 'draft'
                   CHECK (status IN ('draft', 'published', 'archived')),
+    -- visibility: phạm vi nhìn thấy đề (BR07 cũ): public cho mọi học sinh
+    -- thấy trong thư viện luyện tập, private chỉ qua giao bài của lớp.
+    visibility    text NOT NULL DEFAULT 'public'
+                  CHECK (visibility IN ('public', 'private')),
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now()
 );
@@ -181,6 +188,10 @@ CREATE TABLE questions (
     points        numeric(6, 2) NOT NULL DEFAULT 1 CHECK (points >= 0),
     domain        text,            -- vd 'Information and Ideas', 'Algebra'
     skill         text,            -- vd 'Central Ideas and Details'
+    -- image_url: đường dẫn/URL hình minh hoạ của câu hỏi (app demo). Cột này
+    -- thuộc câu hỏi (không thuộc lần xuất hiện) vì hình là một phần của nội
+    -- dung câu; để NULL khi câu không có hình.
+    image_url     text,
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now()
 );
@@ -273,6 +284,18 @@ CREATE TABLE test_attempts (
     total_score   int CHECK (total_score IS NULL OR total_score BETWEEN 400 AND 1600),
     reading_score int CHECK (reading_score IS NULL OR reading_score BETWEEN 200 AND 800),
     math_score    int CHECK (math_score IS NULL OR math_score BETWEEN 200 AND 800),
+    -- mode / sectional_*: cột VẬN HÀNH của app demo, KHÔNG thuộc ER khái niệm
+    -- OTAS. App cần khôi phục đúng domain Attempt (mode 'full_length' vs
+    -- 'sectional', môn sectional và số module sectional) khi tải attempt đã
+    -- lưu; thông tin này không suy ra được duy nhất từ các cột điểm (cả hai
+    -- mode đều có thể để điểm NULL khi chưa chấm). mode bắt buộc với mặc định
+    -- 'full_length' để các attempt cũ theo mặc định là làm trọn đề.
+    mode          text NOT NULL DEFAULT 'full_length'
+                  CHECK (mode IN ('full_length', 'sectional')),
+    sectional_section_name text
+                  CHECK (sectional_section_name IS NULL
+                         OR sectional_section_name IN ('READING_WRITING', 'MATH')),
+    sectional_module_number int CHECK (sectional_module_number > 0),
     created_at    timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT chk_test_attempts_total_is_sum
         CHECK (
@@ -384,6 +407,39 @@ CREATE TABLE attempt_answer_reasons (
 );
 
 -- ----------------------------------------------------------------------------
+-- 18. error_log_entries - PHỤ LỤC CỦA ỨNG DỤNG DEMO (ngoài 17 bảng OTAS).
+--     Sổ sai dùng để học sinh tự gắn lý do sai / ghi chú cho từng câu đã làm
+--     sai. Deduplication theo (user_id, question_id): một học sinh với một
+--     câu chỉ có tối đa một mục sổ sai; "làm sai lại" tăng times_missed và
+--     cập nhật latest_attempt_id thay vì tạo mục mới.
+--     user_id CASCADE: mục sổ sai thuộc sở hữu của học sinh.
+--     question_id CASCADE: gỡ câu khỏi ngân hàng thì mục sổ sai đi theo
+--             (khác attempt_answers RESTRICT vì đây là dữ liệu học tập
+--             dẫn xuất, không phải lịch sử thi đã nộp).
+--     latest_attempt_id SET NULL: mất attempt gần nhất không được làm mất
+--             sổ sai; mục vẫn còn với latest_attempt_id NULL.
+--     reason/status dùng đúng từ vựng của domain app demo: reason mặc định
+--     'Unclassified', status 'open'/'resolved'; resolved_at chỉ có khi đã
+--     đánh dấu resolved (app tầng trên chịu trách nhiệm đồng bộ hai cột).
+-- ----------------------------------------------------------------------------
+CREATE TABLE error_log_entries (
+    id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id           uuid NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    question_id       uuid NOT NULL REFERENCES questions (id) ON DELETE CASCADE,
+    latest_attempt_id uuid REFERENCES test_attempts (id) ON DELETE SET NULL,
+    times_missed      int NOT NULL DEFAULT 1 CHECK (times_missed >= 1),
+    reason            text NOT NULL DEFAULT 'Unclassified',
+    note              text,
+    status            text NOT NULL DEFAULT 'open'
+                      CHECK (status IN ('open', 'resolved')),
+    last_attempted_at timestamptz NOT NULL DEFAULT now(),
+    resolved_at       timestamptz,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_error_log_entries_user_question UNIQUE (user_id, question_id)
+);
+
+-- ----------------------------------------------------------------------------
 -- Index phụ cho các đường truy vấn nóng (khóa chính/unique đã tự tạo index
 -- trên các cột đứng đầu của chúng; đây là các cột không đứng đầu đó).
 -- ----------------------------------------------------------------------------
@@ -404,5 +460,113 @@ CREATE INDEX idx_attempt_answers_test_section_id ON attempt_answers (test_sectio
 CREATE INDEX idx_attempt_answer_reasons_reason_id
     ON attempt_answer_reasons (reason_id);
 CREATE INDEX idx_user_review_reasons_user_id   ON user_review_reasons (user_id);
+CREATE INDEX idx_error_log_entries_user_status ON error_log_entries (user_id, status);
+CREATE INDEX idx_error_log_entries_question_id ON error_log_entries (question_id);
+
+-- ----------------------------------------------------------------------------
+-- Trigger: chặn sai loại câu hỏi ở tầng DB (trước đây chỉ là quy ước ứng dụng).
+--   * attempt_answers của câu MCQ không được mang text_answer;
+--     của câu SPR không được mang selected_option_id.
+--   * question_options / question_correct_options chỉ cho câu MCQ;
+--     question_spr_accepted_answers chỉ cho câu SPR.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION enforce_question_type_consistency()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    qtype text;
+BEGIN
+    SELECT question_type INTO qtype FROM questions WHERE id = NEW.question_id;
+    IF qtype IS NULL THEN
+        RAISE EXCEPTION 'question % does not exist', NEW.question_id
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+
+    IF TG_TABLE_NAME = 'attempt_answers' THEN
+        IF qtype = 'MCQ' AND NEW.text_answer IS NOT NULL THEN
+            RAISE EXCEPTION 'MCQ question % cannot accept text_answer', NEW.question_id
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF qtype = 'SPR' AND NEW.selected_option_id IS NOT NULL THEN
+            RAISE EXCEPTION 'SPR question % cannot accept selected_option_id', NEW.question_id
+                USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF TG_TABLE_NAME IN ('question_options', 'question_correct_options') THEN
+        IF qtype <> 'MCQ' THEN
+            RAISE EXCEPTION '% only allowed for MCQ questions (question % is %)',
+                TG_TABLE_NAME, NEW.question_id, qtype
+                USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF TG_TABLE_NAME = 'question_spr_accepted_answers' THEN
+        IF qtype <> 'SPR' THEN
+            RAISE EXCEPTION 'question_spr_accepted_answers only allowed for SPR questions (question % is %)',
+                NEW.question_id, qtype
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_attempt_answers_question_type ON attempt_answers;
+CREATE TRIGGER trg_attempt_answers_question_type
+    BEFORE INSERT OR UPDATE ON attempt_answers
+    FOR EACH ROW EXECUTE FUNCTION enforce_question_type_consistency();
+
+DROP TRIGGER IF EXISTS trg_question_options_type ON question_options;
+CREATE TRIGGER trg_question_options_type
+    BEFORE INSERT ON question_options
+    FOR EACH ROW EXECUTE FUNCTION enforce_question_type_consistency();
+
+DROP TRIGGER IF EXISTS trg_question_correct_options_type ON question_correct_options;
+CREATE TRIGGER trg_question_correct_options_type
+    BEFORE INSERT ON question_correct_options
+    FOR EACH ROW EXECUTE FUNCTION enforce_question_type_consistency();
+
+DROP TRIGGER IF EXISTS trg_spr_answers_type ON question_spr_accepted_answers;
+CREATE TRIGGER trg_spr_answers_type
+    BEFORE INSERT ON question_spr_accepted_answers
+    FOR EACH ROW EXECUTE FUNCTION enforce_question_type_consistency();
+
+-- Index phục vụ lọc ngân hàng câu hỏi (R1.Q7: skill / difficulty / type / domain).
+CREATE INDEX IF NOT EXISTS idx_questions_skill_difficulty_type
+    ON questions (skill, difficulty, question_type);
+CREATE INDEX IF NOT EXISTS idx_questions_domain_skill
+    ON questions (domain, skill);
+CREATE INDEX IF NOT EXISTS idx_questions_type_difficulty
+    ON questions (question_type, difficulty);
+
+-- Publish guard: chặn chuyển status sang 'published' khi đề chưa có module
+-- hoặc chưa có câu nào liên kết (file riêng: functions-triggers/vinh_question_bank.sql).
+CREATE OR REPLACE FUNCTION ensure_test_publishable()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.status = 'published' AND OLD.status <> 'published' THEN
+        IF NOT EXISTS (SELECT 1 FROM test_sections WHERE test_id = NEW.id) THEN
+            RAISE EXCEPTION 'cannot publish test %: it has no sections/modules', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM test_questions tq
+            JOIN test_sections ts ON ts.id = tq.test_section_id
+            WHERE ts.test_id = NEW.id
+        ) THEN
+            RAISE EXCEPTION 'cannot publish test %: no question is linked to its sections', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_tests_publish_guard ON tests;
+CREATE TRIGGER trg_tests_publish_guard
+    BEFORE UPDATE OF status ON tests
+    FOR EACH ROW EXECUTE FUNCTION ensure_test_publishable();
 
 COMMIT;

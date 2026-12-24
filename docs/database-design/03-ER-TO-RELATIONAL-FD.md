@@ -4,7 +4,7 @@ Tài liệu này ánh xạ ER khái niệm Chen trong `02-CONCEPTUAL-ER.md` sang
 
 **Nguồn sự thật là `database/schema.sql`** (PostgreSQL). Mọi tên cột, PK/FK/UQ/CHECK dưới đây được viết theo đúng file đó (sau thay đổi composite FK của `attempt_answers`); chỗ nào docs cũ từng bịa cột không tồn tại (`join_code`, `mode` trên `tests`, `started_at`/`status` trên `test_attempts`, `is_omitted`/`spr_value`…) đều đã bỏ.
 
-**Phạm vi 17 bảng:** 17 bảng vật lý của deliverable SQL này là đủ cho lõi user/role/classroom/test/question/attempt/answer/label. **VocabDeck/VocabCard/CardReview là thực thể khái niệm thuộc ứng dụng Mongo hiện tại, nằm NGOÀI 17 bảng này** — tài liệu này không giả vờ đã map chúng sang SQL. Tương tự, "error-log" trong app là bản **suy ra/dedup ở tầng ứng dụng** từ các attempt_answers sai trên Mongo; trong lược đồ SQL, tương đương là gắn nhãn qua `user_review_reasons` + `attempt_answer_reasons` (R4.Q5/Q6) — xem BR15/BR16 trong `01-BUSINESS-AND-BR.md` kèm trạng thái thi hành derived/app-level. Streak không có bảng riêng (BR19, mục 4 dưới đây).
+**Phạm vi 17 bảng:** 17 bảng vật lý của deliverable SQL này là đủ cho lõi user/role/classroom/test/question/attempt/answer/label. **VocabDeck/VocabCard/CardReview đã bị loại khỏi phạm vi** (không có bảng SQL, không còn trong UI demo — chỉ còn trong `lib/domain/vocab` như ví dụ OOP). Tương tự, "error-log" khử trùng/tự-resolve là hành vi tầng ứng dụng của demo, không có bảng riêng trong 17 bảng; trong lược đồ SQL, phần gắn nhãn lỗi qua `user_review_reasons` + `attempt_answer_reasons` (R4.Q5/Q6) là BR15. Streak không có bảng riêng (BR16, mục 4 dưới đây). Sai loại câu hỏi (MCQ nhận text_answer, SPR nhận option...) bị chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`.
 
 ## 1. Danh sách 17 bảng vật lý (khớp `schema.sql`)
 
@@ -17,7 +17,7 @@ Tài liệu này ánh xạ ER khái niệm Chen trong `02-CONCEPTUAL-ER.md` sang
 | 3 | `user_roles` | `user_id, role_id, assigned_at` | `(user_id, role_id)` | FK `user_id→profiles(id)`, `role_id→roles(id)` |
 | 4 | `teacher_groups` | `id, teacher_id, name, created_at` | `id` | FK `teacher_id→profiles(id)` |
 | 5 | `group_memberships` | `group_id, user_id, joined_at` | `(group_id, user_id)` | FK → `teacher_groups(id)`, → `profiles(id)` |
-| 6 | `tests` | `id, title, description, owner_user_id, status, created_at, updated_at` | `id` | FK `owner_user_id→profiles(id)` (nullable); `CHECK status IN ('draft','published','archived')`, mặc định `'draft'` |
+| 6 | `tests` | `id, title, description, owner_user_id, status, visibility, created_at, updated_at` | `id` | FK `owner_user_id→profiles(id)` (nullable); `CHECK status IN ('draft','published','archived')` mặc định `'draft'`; `CHECK visibility IN ('public','private')` mặc định `'public'` |
 | 7 | `test_group_assignments` | `id, group_id, test_id, due_date, assigned_by_user_id, created_at` | `id` | `UQ(group_id, test_id)`; FK → `teacher_groups`, → `tests`, `assigned_by_user_id→profiles(id)` (nullable) |
 | 8 | `test_sections` | `id, test_id, section_name, module_number, time_limit_minutes, created_at` | `id` | `UQ(test_id, section_name, module_number)`; `UQ(id, test_id)` (đích composite FK); `CHECK section_name IN ('READING_WRITING','MATH')`, `module_number>0`, `time_limit_minutes>0`; FK `test_id→tests(id)` |
 | 9 | `questions` | `id, question_type, question_text, passage, explanation, difficulty, points, domain, skill, created_at, updated_at` | `id` | `CHECK question_type IN ('MCQ','SPR')`; `CHECK difficulty IN ('easy','medium','hard')` mặc định `'medium'`; `CHECK points>=0` mặc định `1`. **Không có `section_id`, không có `position`** |
@@ -143,11 +143,11 @@ Ký hiệu: `X → Y` là FD; ghi chú 1NF/2NF/3NF ngắn gọn. Mọi bảng đ
 ### 3.17 `attempt_answer_reasons(attempt_answer_id, reason_id, created_at)`
 - FD: `attempt_answer_id → reason_id, created_at`. PK là `attempt_answer_id` đơn.
 - Candidate key: `{attempt_answer_id}` — một attempt_answer mang tối đa một nhãn (PK tự chặn gắn trùng; R4.Q5 dùng thêm ON CONFLICT DO NOTHING cho no-op idempotent).
-- Bảng toàn khóa theo PK đơn: đạt 1NF/2NF/3NF. Phân biệt với 3.16: bảng này neo nhãn ở mức attempt–answer cụ thể (lịch sử gắn nhãn), bảng 3.16 là kho nhãn theo user — mức khái niệm chúng đều là MistakeLabel gắn vào AttemptAnswer (BR17), tầng vật lý tách hai neo vì hai cách truy vấn khác nhau (kho nhãn của user vs. lịch sử theo lần làm), không phải "bảng tách 1-1 vì hiệu năng" ở mức khái niệm.
+- Bảng toàn khóa theo PK đơn: đạt 1NF/2NF/3NF. Phân biệt với 3.16: bảng này neo nhãn ở mức attempt–answer cụ thể (lịch sử gắn nhãn), bảng 3.16 là kho nhãn theo user — mức khái niệm chúng đều là MistakeLabel gắn vào AttemptAnswer (BR15), tầng vật lý tách hai neo vì hai cách truy vấn khác nhau (kho nhãn của user vs. lịch sử theo lần làm), không phải "bảng tách 1-1 vì hiệu năng" ở mức khái niệm.
 
 ## 4. Streak suy ra — không có bảng `user_streaks`
 
-Theo BR19, streak không được lưu thành bảng riêng. Từ `test_attempts` lấy các ngày nộp **phân biệt** (`submitted_at::date`), sắp xếp tăng dần, rồi dùng truy vấn gaps-and-islands (trừ số thứ tự dòng khỏi ngày → nhóm các ngày liên tiếp thành đảo; chuỗi hiện tại chỉ tính khi ngày nộp gần nhất là hôm nay/hôm qua; `longest` là kích thước đảo lớn nhất). Cài đặt đầy đủ: R4.Q1 (một user), R4.Q2 (mọi học sinh), R4.Q3/Q4 (leaderboard). Hệ quả: thêm một ngày nộp bài là tự động tính lại đúng (xem kịch bản thử ở cuối `01-BUSINESS-AND-BR.md`), không có dòng streak để đồng bộ.
+Theo BR16, streak không được lưu thành bảng riêng. Từ `test_attempts` lấy các ngày nộp **phân biệt** (`(submitted_at AT TIME ZONE 'UTC')::date` — UTC tường minh để không phụ thuộc TimeZone của phiên), sắp xếp tăng dần, rồi dùng truy vấn gaps-and-islands (trừ số thứ tự dòng khỏi ngày → nhóm các ngày liên tiếp thành đảo; chuỗi hiện tại chỉ tính khi ngày nộp gần nhất là hôm nay/hôm qua theo UTC; `longest` là kích thước đảo lớn nhất). Cài đặt đầy đủ: R4.Q1 (một user), R4.Q2 (mọi học sinh), R4.Q3/Q4 (leaderboard). Hệ quả: thêm một ngày nộp bài là tự động tính lại đúng (xem kịch bản thử ở cuối `01-BUSINESS-AND-BR.md`), không có dòng streak để đồng bộ.
 
 Ví dụ dạng truy vấn (Postgres, rút gọn từ R4.Q1):
 

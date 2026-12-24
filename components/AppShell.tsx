@@ -23,7 +23,6 @@ import {
   NavResultsIcon,
   NavErrorLogIcon,
   NavStatisticsIcon,
-  NavVocabIcon,
   NavAdminIcon,
   type NavIcon,
 } from "@/components/NavIcons";
@@ -49,7 +48,6 @@ const NAV_SECTIONS: NavSection[] = [
     heading: "Study",
     items: [
       { name: "Practice", href: "/practice", icon: NavPracticeIcon },
-      { name: "Vocab", href: "/vocab", icon: NavVocabIcon },
     ],
   },
   {
@@ -349,7 +347,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           { name: "Home", href: "/", icon: NavHomeIcon },
           { name: "Practice", href: "/practice", icon: NavPracticeIcon },
           { name: "Results", href: "/results", icon: NavResultsIcon },
-          { name: "Vocab", href: "/vocab", icon: NavVocabIcon },
         ].map((tab) => {
           const isActive =
             tab.href === "/"

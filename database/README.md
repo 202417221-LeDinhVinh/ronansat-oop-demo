@@ -77,11 +77,13 @@ Tổng: **28 query** (R1: 6, R2: 7, R3: 7, R4: 8).
 | R4 | Q7 | BR-PERS-07 | Analytics giáo viên/lớp: sĩ số, tỉ lệ nộp đúng hạn, avg/max score |
 | R4 | Q8 | BR-PERS-08 | 3 kỹ năng sai nhiều nhất của lớp (GROUP BY domain, skill, LIMIT 3) |
 
-### Ánh xạ Query → BR01–BR20 (theo `docs/database-design/01-BUSINESS-AND-BR.md`)
+### Ánh xạ Query → BR01–BR17 (theo `docs/database-design/01-BUSINESS-AND-BR.md`)
 
-Mã `BR-EXAM-*` / `BR-SCORE-*` / `BR-USER-*` / `BR-PERS-*` ở trên là mã cũ trong header từng query; cột này ánh xạ tường minh sang số BR01–BR20 hiện hành (một query có thể phụng sự nhiều BR — liệt kê BR chính trước):
+Quy ước số nhóm dùng **theo repo**: R1 = ngân hàng đề/câu hỏi, R2 = làm bài & chấm điểm, R3 = người dùng & lớp học, R4 = cá nhân hoá & phân tích (bản spec chung của nhóm đánh số khác — khi trình bày, thống nhất theo quy ước này).
 
-| Query | Mã cũ trong header | BR01–BR20 |
+Mã `BR-EXAM-*` / `BR-SCORE-*` / `BR-USER-*` / `BR-PERS-*` ở trên là mã cũ trong header từng query; cột này ánh xạ tường minh sang số BR01–BR17 hiện hành (một query có thể phụng sự nhiều BR — liệt kê BR chính trước):
+
+| Query | Mã cũ trong header | BR01–BR17 |
 | --- | --- | --- |
 | R1.Q1 | BR-EXAM-01 | BR05 |
 | R1.Q2 | BR-EXAM-02 | BR04, BR05 |
@@ -94,7 +96,7 @@ Mã `BR-EXAM-*` / `BR-SCORE-*` / `BR-USER-*` / `BR-PERS-*` ở trên là mã cũ
 | R2.Q3 | BR-SCORE-03 | BR08, BR11 |
 | R2.Q4 | BR-SCORE-04 | BR07, BR08, BR12 |
 | R2.Q5 | BR-SCORE-05 | BR09 |
-| R2.Q6 | BR-SCORE-06 | BR20 (báo cáo cá nhân), BR12 |
+| R2.Q6 | BR-SCORE-06 | BR17 (báo cáo cá nhân), BR12 |
 | R2.Q7 | BR-SCORE-07 | BR09 |
 | R3.Q1 | BR-USER-01 | BR01 |
 | R3.Q2 | BR-USER-02 | BR02 |
@@ -103,20 +105,20 @@ Mã `BR-EXAM-*` / `BR-SCORE-*` / `BR-USER-*` / `BR-PERS-*` ở trên là mã cũ
 | R3.Q5 | BR-USER-05 | BR13 |
 | R3.Q6 | BR-USER-06 | BR14 |
 | R3.Q7 | BR-USER-07 | BR14 |
-| R4.Q1 | BR-PERS-01 | BR19 |
-| R4.Q2 | BR-PERS-02 | BR19 |
-| R4.Q3 | BR-PERS-03 | BR20 (leaderboard global), BR19 |
-| R4.Q4 | BR-PERS-04 | BR20 (leaderboard classroom), BR19 |
-| R4.Q5 | BR-PERS-05 | BR17 (nền cho BR15/BR16 derived/app-level) |
-| R4.Q6 | BR-PERS-06 | BR17 |
-| R4.Q7 | BR-PERS-07 | BR20 (tổng hợp lớp), BR13 (on-time theo due_date) |
-| R4.Q8 | BR-PERS-08 | BR20 (tổng hợp lớp) |
+| R4.Q1 | BR-PERS-01 | BR16 |
+| R4.Q2 | BR-PERS-02 | BR16 |
+| R4.Q3 | BR-PERS-03 | BR17 (leaderboard global), BR16 |
+| R4.Q4 | BR-PERS-04 | BR17 (leaderboard classroom), BR16 |
+| R4.Q5 | BR-PERS-05 | BR15 |
+| R4.Q6 | BR-PERS-06 | BR15 |
+| R4.Q7 | BR-PERS-07 | BR17 (tổng hợp lớp), BR13 (on-time theo due_date) |
+| R4.Q8 | BR-PERS-08 | BR17 (tổng hợp lớp) |
 
 ### Thi hành ở tầng ứng dụng (schema SQL không biểu diễn được)
 
 Các ràng buộc sau **không** có trong DDL và phải do tầng ứng dụng (hoặc quy ước truy vấn đã ghi ở header R2/R3) bảo đảm — xem thêm chú thích trong header `queries/R2-attempts-scoring.sql` và `queries/R3-users-classrooms.sql`:
 
-- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (tạo lớp ⇒ teacher, ghi danh ⇒ student, thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không.
+- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (tạo lớp ⇒ teacher, ghi danh ⇒ student, thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không (phần chỉ-teacher thi hành bằng trigger bổ sung ở tầng DB — nhóm phụ trách lớp học đang làm). Sai **loại** câu hỏi (MCQ mang text_answer, SPR mang option, options cho SPR...) thì ngược lại đã chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`.
 - **Hạn nộp (deadline, BR13):** `test_group_assignments.due_date` chỉ là cột lưu hạn; không có CHECK/trigger chặn nộp sau hạn. Chính sách nộp muộn là của ứng dụng; R4.Q7 chỉ *đo* tỉ lệ đúng hạn.
 - **Vòng đời attempt (BR09):** nộp đúng một lần, sau nộp không ghi/sửa `attempt_answers` — schema không có CHECK nào chặn UPDATE sau `submitted_at`.
 - **Ẩn đáp án khi đang thi** (`exam_mode`, R1.Q3): CASE trong truy vấn, không phải ràng buộc schema.

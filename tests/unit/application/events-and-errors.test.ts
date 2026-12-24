@@ -9,15 +9,12 @@ import {
 import { StudentProgressHandler } from "@/lib/application/eventhandlers/StudentProgressHandler";
 import { ErrorLogProjector } from "@/lib/application/eventhandlers/ErrorLogProjector";
 import { PracticeService } from "@/lib/application/services/PracticeService";
-import { VocabService } from "@/lib/application/services/VocabService";
 import {
     InMemoryAttemptRepository,
     InMemoryErrorLogRepository,
     InMemoryQuestionRepository,
     InMemoryTestRepository,
     InMemoryUserRepository,
-    InMemoryVocabCardRepository,
-    InMemoryVocabDeckRepository,
 } from "@/lib/infrastructure/persistence/inmemory/InMemoryRepositories";
 import { Clock } from "@/lib/application/ports/Clock";
 import { LeitnerScheduler } from "@/lib/domain/vocab/LeitnerScheduler";
@@ -26,7 +23,7 @@ import { MultipleChoiceQuestion } from "@/lib/domain/question/MultipleChoiceQues
 import { StudentProducedResponseQuestion } from "@/lib/domain/question/StudentProducedResponseQuestion";
 import { Student } from "@/lib/domain/user/Student";
 import { Email } from "@/lib/domain/user/Email";
-import { VocabDeck, VocabCard } from "@/lib/domain/vocab";
+import { VocabCard } from "@/lib/domain/vocab";
 
 class FixedClock implements Clock {
     public constructor(private readonly value: Date) {}
@@ -173,8 +170,6 @@ describe("Ch.11 Observer Event Bus", () => {
     });
 
     it("publishes VocabCardReviewed events to subscribers", async () => {
-        const deckRepo = new InMemoryVocabDeckRepository();
-        const cardRepo = new InMemoryVocabCardRepository();
         const clock = new FixedClock(new Date("2026-11-16T12:00:00Z"));
         const eventBus = new DomainEventBus<DomainEvents>();
         const received: VocabCardReviewedEvent[] = [];
@@ -185,35 +180,21 @@ describe("Ch.11 Observer Event Bus", () => {
             },
         });
 
-        const vocabService = new VocabService(
-            deckRepo,
-            cardRepo,
-            new LeitnerScheduler(),
-            clock,
-            eventBus
-        );
+        const card = new VocabCard({
+            id: "c_1",
+            deckId: "d_1",
+            word: "Ephemeral",
+            partOfSpeech: "adjective",
+            definition: "Short-lived",
+            exampleSentence: "Ephemeral joy.",
+        });
 
-        await deckRepo.save(
-            new VocabDeck({
-                id: "d_1",
-                title: "Deck",
-                description: "",
-                isSystem: false,
-                ownerId: "student_1",
-            })
-        );
-        await cardRepo.save(
-            new VocabCard({
-                id: "c_1",
-                deckId: "d_1",
-                word: "Ephemeral",
-                partOfSpeech: "adjective",
-                definition: "Short-lived",
-                exampleSentence: "Ephemeral joy.",
-            })
-        );
-
-        await vocabService.reviewCard("student_1", "c_1", "good");
+        card.review("good", new LeitnerScheduler(), clock.now());
+        await eventBus.publish("VocabCardReviewed", {
+            card,
+            grade: "good",
+            reviewedAt: clock.now(),
+        });
 
         expect(received).toHaveLength(1);
         expect(received[0].grade).toBe("good");

@@ -1,0 +1,38 @@
+-- Migration 20261222000002 (Vinh): question-bank indexes + publish guard.
+-- Same content as database/functions-triggers/vinh_question_bank.sql.
+
+CREATE INDEX IF NOT EXISTS idx_questions_skill_difficulty_type
+    ON questions (skill, difficulty, question_type);
+CREATE INDEX IF NOT EXISTS idx_questions_domain_skill
+    ON questions (domain, skill);
+CREATE INDEX IF NOT EXISTS idx_questions_type_difficulty
+    ON questions (question_type, difficulty);
+
+CREATE OR REPLACE FUNCTION ensure_test_publishable()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.status = 'published' AND OLD.status <> 'published' THEN
+        IF NOT EXISTS (SELECT 1 FROM test_sections WHERE test_id = NEW.id) THEN
+            RAISE EXCEPTION 'cannot publish test %: it has no sections/modules', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM test_questions tq
+            JOIN test_sections ts ON ts.id = tq.test_section_id
+            WHERE ts.test_id = NEW.id
+        ) THEN
+            RAISE EXCEPTION 'cannot publish test %: no question is linked to its sections', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_tests_publish_guard ON tests;
+CREATE TRIGGER trg_tests_publish_guard
+    BEFORE UPDATE OF status ON tests
+    FOR EACH ROW EXECUTE FUNCTION ensure_test_publishable();

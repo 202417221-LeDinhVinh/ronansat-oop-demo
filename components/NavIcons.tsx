@@ -90,45 +90,6 @@ export function NavPracticeIcon({ className = "" }: IconProps) {
   );
 }
 
-/**
- * VOCAB — a word card with another card behind it.
- */
-export function NavVocabIcon({ className = "" }: IconProps) {
-  return (
-    <svg {...svgProps(className)}>
-      <rect
-        x="7.2"
-        y="2.6"
-        width="14.2"
-        height="14.2"
-        rx="2.8"
-        opacity=".3"
-        data-nav-motion="fan"
-      />
-      <rect
-        x="2.6"
-        y="7.2"
-        width="14.2"
-        height="14.2"
-        rx="2.8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-      <path
-        d="M6.6 18 9.7 11l3.1 7M7.7 15.9h4"
-        pathLength="1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        data-nav-motion="draw"
-        data-nav-delay="1"
-      />
-    </svg>
-  );
-}
 
 /**
  * RESULTS — a score dial, part-filled.

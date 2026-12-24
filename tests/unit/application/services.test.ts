@@ -5,12 +5,9 @@ import {
     InMemoryQuestionRepository,
     InMemoryAttemptRepository,
     InMemoryErrorLogRepository,
-    InMemoryVocabDeckRepository,
-    InMemoryVocabCardRepository,
 } from "@/lib/infrastructure/persistence/inmemory/InMemoryRepositories";
 import { PasswordHasher } from "@/lib/application/ports/PasswordHasher";
 import { Clock } from "@/lib/application/ports/Clock";
-import { LeitnerScheduler } from "@/lib/domain/vocab/LeitnerScheduler";
 import { DomainEventBus, DomainEvents } from "@/lib/domain/events";
 import { StudentProgressHandler } from "@/lib/application/eventhandlers/StudentProgressHandler";
 import { ErrorLogProjector } from "@/lib/application/eventhandlers/ErrorLogProjector";
@@ -18,7 +15,6 @@ import { AuthService } from "@/lib/application/services/AuthService";
 import { TestService } from "@/lib/application/services/TestService";
 import { PracticeService } from "@/lib/application/services/PracticeService";
 import { ErrorLogService } from "@/lib/application/services/ErrorLogService";
-import { VocabService } from "@/lib/application/services/VocabService";
 import { AdminService } from "@/lib/application/services/AdminService";
 import { Test, Section } from "@/lib/domain/test";
 import { MultipleChoiceQuestion } from "@/lib/domain/question/MultipleChoiceQuestion";
@@ -54,11 +50,8 @@ describe("Application Layer Services (tested with In-Memory Fakes)", () => {
     let questionRepo: InMemoryQuestionRepository;
     let attemptRepo: InMemoryAttemptRepository;
     let errorLogRepo: InMemoryErrorLogRepository;
-    let deckRepo: InMemoryVocabDeckRepository;
-    let cardRepo: InMemoryVocabCardRepository;
     let hasher: FakePasswordHasher;
     let clock: FakeClock;
-    let scheduler: LeitnerScheduler;
     let eventBus: DomainEventBus<DomainEvents>;
 
     beforeEach(() => {
@@ -67,11 +60,8 @@ describe("Application Layer Services (tested with In-Memory Fakes)", () => {
         questionRepo = new InMemoryQuestionRepository();
         attemptRepo = new InMemoryAttemptRepository();
         errorLogRepo = new InMemoryErrorLogRepository();
-        deckRepo = new InMemoryVocabDeckRepository();
-        cardRepo = new InMemoryVocabCardRepository();
         hasher = new FakePasswordHasher();
         clock = new FakeClock();
-        scheduler = new LeitnerScheduler();
         eventBus = new DomainEventBus<DomainEvents>();
         eventBus.subscribe("AttemptSubmitted", new StudentProgressHandler(userRepo));
         eventBus.subscribe("AttemptSubmitted", new ErrorLogProjector(errorLogRepo));
@@ -311,41 +301,9 @@ describe("Application Layer Services (tested with In-Memory Fakes)", () => {
         });
     });
 
-    describe("VocabService", () => {
-        it("creates decks, cards, and executes Leitner reviews", async () => {
-            const vocabService = new VocabService(deckRepo, cardRepo, scheduler, clock, eventBus);
-
-            const deck = await vocabService.createDeck("u_1", {
-                title: "SAT Vocab Deck 1",
-                description: "Test Deck",
-            });
-            expect(deck.id).toBeDefined();
-
-            const card = await vocabService.createCard("u_1", deck.id, {
-                word: "Ephemeral",
-                partOfSpeech: "adjective",
-                definition: "Short-lived",
-                exampleSentence: "Ephemeral joy.",
-            });
-            expect(card.box).toBe(1);
-
-            // Review card with 'good'
-            const reviewed = await vocabService.reviewCard("u_1", card.id, "good");
-            expect(reviewed.box).toBe(2);
-            expect(reviewed.reviewCount).toBe(1);
-        });
-    });
-
     describe("AdminService", () => {
         it("returns overview metrics and manages tests, questions, and users", async () => {
-            const adminService = new AdminService(
-                userRepo,
-                testRepo,
-                questionRepo,
-                attemptRepo,
-                deckRepo,
-                cardRepo
-            );
+            const adminService = new AdminService(userRepo, testRepo, questionRepo, attemptRepo);
 
             // Create test
             const test = await adminService.createTest({

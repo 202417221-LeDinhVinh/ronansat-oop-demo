@@ -165,12 +165,165 @@ COMMIT;
 -- (SELECT COALESCE(MAX(position),0)+1 ...) làm giá trị position.
 -- Tham số: :test_section_id = '33333333-3333-3333-3333-333333333333'
 --          :question_id    = '44444444-4444-4444-4444-444444444445'
---          :position       = 4
+--          :position       = 28 (position trống tiếp theo: section mẫu
+--          333...333 có 27 câu ở position 1..27, nối cuối bằng MAX+1 = 28)
 -- ----------------------------------------------------------------------------
 INSERT INTO test_questions (test_section_id, question_id, position)
 VALUES (
     '33333333-3333-3333-3333-333333333333'::uuid,  -- :test_section_id
     '44444444-4444-4444-4444-444444444445'::uuid,  -- :question_id
-    4                                             -- :position
+    28                                            -- :position
 )
 RETURNING test_section_id, question_id, position, created_at;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q7 | BR-EXAM-07 | Lọc câu hỏi theo kỹ năng, độ khó và loại câu
+-- (điểm đo index: xem benchmarks/r1-question-filter-index.sql)
+-- Tham số: :domain     = 'Algebra'
+--          :skill      = 'Linear equations in one variable'
+--          :difficulty = 'easy'
+--          :type       = 'MCQ'
+-- ----------------------------------------------------------------------------
+SELECT id, question_type, difficulty, domain, skill, points,
+       LEFT(question_text, 80) AS question_text_preview
+FROM questions
+WHERE domain = 'Algebra'                                   -- :domain
+  AND skill = 'Linear equations in one variable'           -- :skill
+  AND difficulty = 'easy'                                  -- :difficulty
+  AND question_type = 'MCQ'                                -- :type
+ORDER BY created_at DESC, id
+LIMIT 20;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q8 | BR-EXAM-08 | Tạo đề mới ở trạng thái draft (chưa đăng)
+-- Tham số: :test_id  = '22222222-2222-2222-2222-222222222223'
+--          :owner_id = '77777777-7777-7777-7777-777777777777' (giáo viên)
+-- ----------------------------------------------------------------------------
+INSERT INTO tests (id, title, description, owner_user_id, status, visibility)
+VALUES (
+    '22222222-2222-2222-2222-222222222223'::uuid,  -- :test_id
+    'Demo Test Created By R1.Q8',
+    'Created by the R1.Q8-Q14 demo flow; published by R1.Q13.',
+    '77777777-7777-7777-7777-777777777777'::uuid,  -- :owner_id
+    'draft',
+    'public'
+)
+RETURNING id, title, status, visibility, created_at;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q9 | BR-EXAM-09 | Tạo một module (section) cho đề vừa tạo
+-- Tham số: :section_id = '33333333-3333-3333-3333-333333333334'
+--          :test_id    = '22222222-2222-2222-2222-222222222223'
+-- ----------------------------------------------------------------------------
+INSERT INTO test_sections (id, test_id, section_name, module_number, time_limit_minutes)
+VALUES (
+    '33333333-3333-3333-3333-333333333334'::uuid,  -- :section_id
+    '22222222-2222-2222-2222-222222222223'::uuid,  -- :test_id
+    'MATH',
+    1,
+    35
+)
+RETURNING id, test_id, section_name, module_number, time_limit_minutes;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q10 | BR-EXAM-10 | Thêm câu MCQ mới vào ngân hàng (câu + 4 lựa chọn
+-- + đáp án đúng) trong một transaction. Đáp án đúng là lựa chọn B
+-- (888...890) — composite FK ép option phải thuộc chính câu này.
+-- Tham số: :question_id = '44444444-4444-4444-4444-444444444447'
+--          options      = 888...889 (A), 888...890 (B, đúng), 891 (C), 892 (D)
+-- ----------------------------------------------------------------------------
+BEGIN;
+INSERT INTO questions (id, question_type, question_text, passage, explanation,
+                       difficulty, points, domain, skill)
+VALUES (
+    '44444444-4444-4444-4444-444444444447'::uuid,  -- :question_id
+    'MCQ',
+    'Demo MCQ: solve 2x = 14 for x.',
+    NULL,
+    'Divide both sides by 2: x = 7.',
+    'easy',
+    1,
+    'Algebra',
+    'Linear equations in one variable'
+);
+INSERT INTO question_options (id, question_id, option_code, option_text, display_order)
+VALUES
+    ('88888888-8888-8888-8888-888888888889'::uuid,
+     '44444444-4444-4444-4444-444444444447'::uuid, 'A', '5', 1),
+    ('88888888-8888-8888-8888-888888888890'::uuid,
+     '44444444-4444-4444-4444-444444444447'::uuid, 'B', '7', 2),
+    ('88888888-8888-8888-8888-888888888891'::uuid,
+     '44444444-4444-4444-4444-444444444447'::uuid, 'C', '9', 3),
+    ('88888888-8888-8888-8888-888888888892'::uuid,
+     '44444444-4444-4444-4444-444444444447'::uuid, 'D', '12', 4);
+INSERT INTO question_correct_options (question_id, option_id)
+VALUES (
+    '44444444-4444-4444-4444-444444444447'::uuid,
+    '88888888-8888-8888-8888-888888888890'::uuid   -- đáp án đúng: B (7)
+);
+COMMIT;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q11 | BR-EXAM-11 | Thêm câu SPR mới vào ngân hàng (câu + các dạng
+-- chấp nhận tương đương theo giá trị số) trong một transaction.
+-- Tham số: :question_id = '44444444-4444-4444-4444-444444444448'
+-- ----------------------------------------------------------------------------
+BEGIN;
+INSERT INTO questions (id, question_type, question_text, passage, explanation,
+                       difficulty, points, domain, skill)
+VALUES (
+    '44444444-4444-4444-4444-444444444448'::uuid,  -- :question_id
+    'SPR',
+    'Demo SPR: enter the value of x where 3x = 21.',
+    NULL,
+    'x = 21 / 3 = 7.',
+    'easy',
+    1,
+    'Algebra',
+    'Linear equations in one variable'
+);
+INSERT INTO question_spr_accepted_answers (question_id, accepted_answer)
+VALUES
+    ('44444444-4444-4444-4444-444444444448'::uuid, '7'),
+    ('44444444-4444-4444-4444-444444444448'::uuid, '7.0'),
+    ('44444444-4444-4444-4444-444444444448'::uuid, '14/2');
+COMMIT;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q12 | BR-EXAM-12 | Đưa hai câu vừa tạo vào module mới (position 1, 2)
+-- Tham số: :section_id  = '33333333-3333-3333-3333-333333333334'
+--          :mcq_id      = '44444444-4444-4444-4444-444444444447'
+--          :spr_id      = '44444444-4444-4444-4444-444444444448'
+-- ----------------------------------------------------------------------------
+INSERT INTO test_questions (test_section_id, question_id, position)
+VALUES
+    ('33333333-3333-3333-3333-333333333334'::uuid,
+     '44444444-4444-4444-4444-444444444447'::uuid, 1),
+    ('33333333-3333-3333-3333-333333333334'::uuid,
+     '44444444-4444-4444-4444-444444444448'::uuid, 2)
+RETURNING test_section_id, question_id, position;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q13 | BR-EXAM-13 | Đăng đề: draft -> published.
+-- Trigger trg_tests_publish_guard (functions-triggers/vinh_question_bank.sql)
+-- chặn đăng khi đề chưa có module hoặc chưa có câu nào trong module.
+-- Tham số: :test_id = '22222222-2222-2222-2222-222222222223'
+-- ----------------------------------------------------------------------------
+UPDATE tests
+SET status = 'published',
+    updated_at = now()
+WHERE id = '22222222-2222-2222-2222-222222222223'::uuid  -- :test_id
+  AND status = 'draft'
+RETURNING id, title, status, visibility;
+
+-- ----------------------------------------------------------------------------
+-- R1.Q14 | BR-EXAM-14 | Lưu trữ đề: published -> archived (đề biến mất khỏi
+-- thư viện luyện tập; lịch sử attempt vẫn giữ nhờ RESTRICT ở test_attempts).
+-- Tham số: :test_id = '22222222-2222-2222-2222-222222222223'
+-- ----------------------------------------------------------------------------
+UPDATE tests
+SET status = 'archived',
+    updated_at = now()
+WHERE id = '22222222-2222-2222-2222-222222222223'::uuid  -- :test_id
+  AND status = 'published'
+RETURNING id, title, status, visibility;

@@ -1,9 +1,15 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import mongoose from "mongoose";
-import { TestModel, ITestDoc, ISectionDoc } from "../persistence/schemas/TestSchema";
-import { QuestionModel, IQuestionDoc } from "../persistence/schemas/QuestionSchema";
+import type { ITestRepository } from "../../application/ports/repositories/ITestRepository";
+import type { IQuestionRepository } from "../../application/ports/repositories/IQuestionRepository";
+import { Test, Section } from "../../domain/test";
+import {
+    Question,
+    MultipleChoiceQuestion,
+    StudentProducedResponseQuestion,
+    QuestionDifficulty,
+} from "../../domain/question";
 
 export interface RawQuestionOption {
     id: string;
@@ -56,12 +62,12 @@ export interface RawTest {
 }
 
 export interface ImportResult {
-    test: ITestDoc;
-    questions: IQuestionDoc[];
+    test: Test;
+    questions: Question[];
 }
 
 export interface ImportSummary {
-    tests: ITestDoc[];
+    tests: Test[];
     totalQuestions: number;
     details: {
         testId: string;
@@ -90,12 +96,37 @@ export function getLocalFigurePath(url: string): string {
     return `/demo-figures/${getLocalFigureFilename(url)}`;
 }
 
+/**
+ * Imports the production sample tests (data/prod-sample-tests.json) into whatever
+ * persistence the injected repositories point at (Supabase in the current setup).
+ *
+ * Mapping agreed with the Supabase repositories layer:
+ * - SupabaseTestRepository.save(test) upserts only `tests` + `test_sections`
+ *   (it does NOT create `test_questions` rows).
+ * - SupabaseQuestionRepository.save(question) upserts the question and creates
+ *   its `test_questions` link from (question.testId, question.section, question.module).
+ *
+ * Therefore this importer generates fresh UUIDs for the test, its sections'
+ * questions and stores questions FIRST (so the links are created), then stores
+ * the Test entity afterwards. The old raw id -> new UUID map is kept in `idMap`.
+ */
 export class ProdSampleImporter {
     private readonly dataFilePath: string;
+    /** Raw (production) id -> newly generated UUID, populated during importTest. */
+    private readonly idMap = new Map<string, string>();
 
-    public constructor(dataFilePath?: string) {
+    public constructor(
+        private readonly testRepo: ITestRepository,
+        private readonly questionRepo: IQuestionRepository,
+        dataFilePath?: string
+    ) {
         this.dataFilePath =
             dataFilePath || path.resolve(process.cwd(), "data", "prod-sample-tests.json");
+    }
+
+    /** Snapshot of the raw-id -> UUID map built so far. */
+    public getIdMap(): ReadonlyMap<string, string> {
+        return new Map(this.idMap);
     }
 
     public loadRawData(): RawTest[] {
@@ -128,99 +159,121 @@ export class ProdSampleImporter {
         return `/demo-figures/fig-${hash}${ext}`;
     }
 
+    /**
+     * Maps one raw JSON question to a domain Question entity with a freshly
+     * generated UUID. MCQ correctAnswer is the option_text of the correct
+     * option; SPR questions carry their accepted answers.
+     */
     public mapQuestion(
         rawQ: RawQuestion,
-        testId: mongoose.Types.ObjectId,
+        testId: string,
         sectionName: string,
-        moduleNumber: number
-    ): Partial<IQuestionDoc> {
-        const isSpr = rawQ.question_type === "spr";
-        let choices: string[] = [];
-        let correctAnswer = "";
-        let acceptedAnswers: string[] = [];
-
-        if (isSpr) {
-            acceptedAnswers = (rawQ.question_spr_accepted_answers || []).map((a) => a.accepted_answer);
-            correctAnswer = acceptedAnswers[0] || "";
-        } else {
-            const sortedOptions = [...(rawQ.question_options || [])].sort(
-                (a, b) => a.display_order - b.display_order
-            );
-            choices = sortedOptions.map((o) => o.option_text);
-            const correctOptId = rawQ.question_correct_options?.option_id;
-            const correctOpt = sortedOptions.find((o) => o.id === correctOptId);
-            correctAnswer = correctOpt ? correctOpt.option_text : choices[0] || "";
-        }
-
-        return {
+        moduleNumber: number,
+        questionId: string = crypto.randomUUID()
+    ): Question {
+        const baseProps = {
+            id: questionId,
             testId,
             section: sectionName,
             module: moduleNumber,
             questionText: rawQ.question_text,
             passage: rawQ.passage || undefined,
-            choices,
-            correctAnswer,
-            acceptedAnswers: isSpr ? acceptedAnswers : undefined,
-            questionType: isSpr ? "spr" : "multiple_choice",
             explanation: rawQ.explanation || "",
-            difficulty: rawQ.difficulty || "medium",
+            difficulty: (rawQ.difficulty || "medium") as QuestionDifficulty,
             points: rawQ.points || 10,
             domain: rawQ.domain,
             skill: rawQ.skill,
             imageUrl: this.resolveImageUrl(rawQ.image_url),
         };
+
+        if (rawQ.question_type === "spr") {
+            const acceptedAnswers = [...(rawQ.question_spr_accepted_answers || [])]
+                .sort((a, b) => a.display_order - b.display_order)
+                .map((a) => a.accepted_answer);
+            return new StudentProducedResponseQuestion({
+                ...baseProps,
+                acceptedAnswers,
+            });
+        }
+
+        const sortedOptions = [...(rawQ.question_options || [])].sort(
+            (a, b) => a.display_order - b.display_order
+        );
+        const choices = sortedOptions.map((o) => o.option_text);
+        const correctOptId = rawQ.question_correct_options?.option_id;
+        const correctOpt = sortedOptions.find((o) => o.id === correctOptId);
+        const correctAnswer = correctOpt ? correctOpt.option_text : choices[0] || "";
+
+        return new MultipleChoiceQuestion({
+            ...baseProps,
+            choices,
+            correctAnswer,
+        });
     }
 
     public async importTest(rawTest: RawTest): Promise<ImportResult> {
-        const sortedSections = [...rawTest.test_sections].sort((a, b) => a.display_order - b.display_order);
+        const testId = crypto.randomUUID();
+        this.idMap.set(rawTest.id, testId);
 
-        const mappedSections: ISectionDoc[] = [];
-        const questionsToInsert: Partial<IQuestionDoc>[] = [];
+        const sortedSections = [...rawTest.test_sections].sort(
+            (a, b) => a.display_order - b.display_order
+        );
 
-        const testDoc = new TestModel({
-            title: rawTest.title,
-            timeLimit: rawTest.time_limit_minutes || 134,
-            difficulty: rawTest.difficulty || "medium",
-            sections: [],
-            questions: [],
-        });
+        const sections: Section[] = [];
+        const questions: Question[] = [];
 
         for (const rawSec of sortedSections) {
             const sectionName = this.mapSectionName(rawSec.name);
             const sortedQuestions = [...rawSec.questions].sort((a, b) => a.position - b.position);
 
-            let sectionImportedCount = 0;
             for (const rawQ of sortedQuestions) {
-                const mappedQ = this.mapQuestion(rawQ, testDoc._id, sectionName, rawSec.module_number);
-                questionsToInsert.push(mappedQ);
-                sectionImportedCount++;
+                const questionId = crypto.randomUUID();
+                this.idMap.set(rawQ.id, questionId);
+                questions.push(
+                    this.mapQuestion(rawQ, testId, sectionName, rawSec.module_number, questionId)
+                );
             }
 
-            mappedSections.push({
-                name: sectionName,
-                module: rawSec.module_number,
-                questionsCount: sectionImportedCount,
-                timeLimit: rawSec.time_limit_minutes,
-            });
+            sections.push(
+                new Section({
+                    name: sectionName,
+                    module: rawSec.module_number,
+                    questionsCount: sortedQuestions.length,
+                    timeLimit: rawSec.time_limit_minutes,
+                })
+            );
         }
 
-        const insertedQuestions = await QuestionModel.insertMany(questionsToInsert);
+        const totalTimeLimit =
+            sections.reduce((acc, s) => acc + (s.timeLimit || 0), 0) ||
+            rawTest.time_limit_minutes ||
+            134;
 
-        const totalTimeLimit = mappedSections.reduce((acc, s) => acc + (s.timeLimit || 0), 0) || 134;
-        testDoc.timeLimit = totalTimeLimit;
-        testDoc.sections = mappedSections;
-        testDoc.questions = insertedQuestions.map((q) => q._id);
-        await testDoc.save();
+        const test = new Test({
+            id: testId,
+            title: rawTest.title,
+            timeLimit: totalTimeLimit,
+            difficulty: rawTest.difficulty || "medium",
+            sections,
+            questionIds: questions.map((q) => q.id),
+        });
 
-        return {
-            test: testDoc,
-            questions: insertedQuestions as unknown as IQuestionDoc[],
-        };
+        // Test first: SupabaseTestRepository.save creates the tests row and
+        // its test_sections rows. Only then can SupabaseQuestionRepository
+        // link each question into its section (test_questions), assigning
+        // positions sequentially (max+1) in the order questions were built
+        // above (section display order, then ascending position).
+        await this.testRepo.save(test);
+        for (const question of questions) {
+            await this.questionRepo.save(question);
+        }
+
+        return { test, questions };
     }
 
     public async importAll(): Promise<ImportSummary> {
         const rawTests = this.loadRawData();
-        const tests: ITestDoc[] = [];
+        const tests: Test[] = [];
         const details: ImportSummary["details"] = [];
         let totalQuestions = 0;
 
@@ -229,7 +282,7 @@ export class ProdSampleImporter {
             tests.push(result.test);
             totalQuestions += result.questions.length;
             details.push({
-                testId: result.test._id.toString(),
+                testId: result.test.id,
                 title: result.test.title,
                 sectionsCount: result.test.sections.length,
                 questionsCount: result.questions.length,

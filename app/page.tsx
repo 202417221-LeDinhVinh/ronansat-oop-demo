@@ -7,7 +7,6 @@ import {
   Trophy,
   Target,
   AlertCircle,
-  Sparkles,
   BookOpen,
   ArrowRight,
   Play,
@@ -27,7 +26,6 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { CardSkeleton } from "@/components/ui/Skeleton";
-import { StudyRingProgress } from "@/components/ui/UsageRing";
 import CardHoverPlate from "@/components/ui/CardHoverPlate";
 import api from "@/lib/axios";
 
@@ -78,8 +76,6 @@ export default function HomePage() {
     highestScore: 0,
     testsTaken: 0,
     errorLogsToReview: 0,
-    vocabDueCount: 0,
-    vocabTotalCount: 80,
   });
 
   const [recentResults, setRecentResults] = useState<RecentResult[]>([]);
@@ -91,21 +87,15 @@ export default function HomePage() {
       setLoading(true);
       setError(null);
 
-      const [userStatsRes, statsRes, vocabDueRes, resultsRes, vocabDecksRes] = await Promise.all([
+      const [userStatsRes, statsRes, resultsRes] = await Promise.all([
         api.get("/api/user/stats").catch(() => ({ data: {} })),
         api.get("/api/statistics").catch(() => ({ data: {} })),
-        api.get("/api/vocab/due").catch(() => ({ data: {} })),
         api.get("/api/results").catch(() => ({ data: {} })),
-        api.get("/api/vocab/decks").catch(() => ({ data: {} })),
       ]);
 
       const userStats = userStatsRes.data?.stats || userStatsRes.data || {};
       const statistics = statsRes.data?.statistics || {};
-      const vocabData = vocabDueRes.data || {};
       const resultsData: RecentResult[] = resultsRes.data?.results || [];
-      const decks = vocabDecksRes.data?.decks || [];
-      const totalCards = decks.reduce((sum: number, d: any) => sum + (d.totalCards || 0), 0);
-
       setAllResults(resultsData);
 
       // Filter full length results (totals only, 400-1600 scale)
@@ -130,8 +120,6 @@ export default function HomePage() {
         highestScore,
         testsTaken: statistics.totalTestsTaken || resultsData.length || 0,
         errorLogsToReview: userStats.errorLogsToReview || 0,
-        vocabDueCount: vocabData.dueCount || 0,
-        vocabTotalCount: totalCards > 0 ? totalCards : 80,
       });
 
       setRecentResults(resultsData.slice(0, 4));
@@ -250,7 +238,7 @@ export default function HomePage() {
         </h1>
         <p className="mt-4 text-base sm:text-lg text-ink-muted max-w-2xl leading-relaxed">
           RonanSAT provides digital SAT practice with modular timing, KaTeX LaTeX math,
-          deduplicated error logs with inline retries, and Leitner spaced-repetition vocabulary.
+          deduplicated error logs with inline retries.
         </p>
 
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-3">
@@ -268,7 +256,7 @@ export default function HomePage() {
         </div>
 
         {/* Feature Highlights Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16 max-w-5xl w-full text-left">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-16 max-w-5xl w-full text-left">
           <div className="workbook-panel p-6">
             <div className="w-10 h-10 rounded-[var(--ui-radius-sm)] bg-brand-tint text-brand-strong flex items-center justify-center font-bold mb-3 border border-[#ecd49d]">
               <BookOpen className="w-5 h-5" />
@@ -295,18 +283,6 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="workbook-panel p-6">
-            <div className="w-10 h-10 rounded-[var(--ui-radius-sm)] bg-[#e8f7f0] text-success flex items-center justify-center font-bold mb-3 border border-[#b2e5ce]">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-bold text-ink-fg font-display">
-              Leitner Spaced Repetition
-            </h3>
-            <p className="mt-1 text-xs text-ink-muted leading-relaxed">
-              5-box Leitner scheduling with standard grades (Again, Hard, Good, Easy) to retain
-              essential SAT high-frequency words.
-            </p>
-          </div>
         </div>
       </div>
     );
@@ -347,16 +323,15 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 4 Stat Cards Row */}
+      {/* 3 Stat Cards Row */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <CardSkeleton />
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <StatCard
             label="Highest Score"
             value={stats.highestScore > 0 ? stats.highestScore : "—"}
@@ -384,22 +359,12 @@ export default function HomePage() {
               className="hover:border-danger"
             />
           </Link>
-          <Link href="/vocab" className="block">
-            <StatCard
-              label="Vocab Due Today"
-              value={stats.vocabDueCount}
-              sublabel="Cards in Leitner boxes"
-              icon={<Sparkles className="w-4 h-4" />}
-              className="hover:border-brand"
-            />
-          </Link>
         </div>
       )}
 
-      {/* Active Session & Progress Ring Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Active Session & Progress Strip */}
         {/* Practice Hero Card */}
-        <div className="lg:col-span-2 workbook-panel p-6 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-surface-white to-brand-tint/30">
+        <div className="workbook-panel p-6 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-surface-white to-brand-tint/30">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <Badge variant="brand">Practice Hub</Badge>
@@ -426,42 +391,10 @@ export default function HomePage() {
                 Sectional Modules
               </Button>
             </Link>
-            <Link href="/vocab">
-              <Button variant="ghost" size="md">
-                Review Vocab ({stats.vocabDueCount} due)
-              </Button>
-            </Link>
           </div>
         </div>
 
-        {/* Study Ring Progress Card */}
-        <div className="workbook-panel p-6 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
-            <span className="text-[0.68rem] font-bold uppercase tracking-[0.06em] text-ink-muted">
-              Today&apos;s Memory Retention
-            </span>
-            <Sparkles className="w-4 h-4 text-brand-strong" />
-          </div>
 
-          <StudyRingProgress
-            completed={Math.max(0, stats.vocabTotalCount - stats.vocabDueCount)}
-            total={stats.vocabTotalCount}
-            label="Vocab Cards Retained"
-            sublabel="Leitner spaced repetition progress"
-            size={110}
-          />
-
-          <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
-            <span className="text-ink-muted">{stats.vocabDueCount} cards due for review</span>
-            <Link href="/vocab" className="font-bold text-brand-strong hover:underline flex items-center gap-1">
-              <span>Study Now</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Improvement Trend Panel & Weekly Study Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Improvement Trend Panel (Full-Length Totals Only) */}
         <section className="lg:col-span-2 workbook-panel overflow-hidden">

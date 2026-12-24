@@ -34,12 +34,12 @@ Mỗi người đọc code của nhóm mình rồi sửa theo đúng nghiệp v�
 
 | Mục lưu ý | Đã sửa ở đâu |
 | --- | --- |
-| 1. Trình bày nghiệp vụ trước, BR sau | `01-BUSINESS-AND-BR.md`: Phần A (thực thể nghiệp vụ, Question là gì, tương tác Student/Teacher/Admin, kịch bản/user story) đặt trước; Phần B mới là bảng BR01–BR20. |
+| 1. Trình bày nghiệp vụ trước, BR sau | `01-BUSINESS-AND-BR.md`: Phần A (thực thể nghiệp vụ, Question là gì, tương tác Student/Teacher/Admin, kịch bản/user story) đặt trước; Phần B mới là bảng BR01–BR17. |
 | 2. BR3/BR4 và `position` | `01-BUSINESS-AND-BR.md` (BR03, BR04 viết lại) và `02-CONCEPTUAL-ER.md`: Test nhận dạng bởi chính nó (`test id`); Question bởi `question id`. `position` là thuộc tính của quan hệ *contains* giữa TestSection và Question — đổi `position` chỉ cập nhật thứ tự trong một module, không tạo test mới, không tạo question mới. |
 | 3. ER thiên về tương tác giữa thực thể, không thiên về implement | `02-CONCEPTUAL-ER.md` + `er/conceptual-er.mmd`: ER khái niệm theo ký hiệu Chen (hình chữ nhật = thực thể, hình thoi = quan hệ, hình oval = thuộc tính). Chỉ mô tả tương tác giữa thực thể nghiệp vụ; không dùng tên bảng vật lý, không cột FK, không surrogate key, không bảng tách 1-1 vì hiệu năng. Bản Chen là bản chính; bản mermaid `erDiagram` (Crow's foot) chỉ để xem nhanh. |
 | 4. BR12 hơi thừa | BR12 cũ (answer-choice ownership) bị **loại khỏi danh sách BR riêng**. Nội dung của nó được gộp thành hệ quả thi hành ở tầng vật lý của BR10 + BR11 (composite FK). Bảng BR trong `01-BUSINESS-AND-BR.md` có cột "BR cũ tương ứng" ghi rõ việc này; `03-ER-TO-RELATIONAL-FD.md` mô tả composite FK tương ứng. |
-| 5. Streak là giá trị suy ra, không phải thực thể riêng | Không còn thực thể/bảng `user_streaks` / `Streak`. BR về streak giữ lại như định nghĩa nghiệp vụ (ngày có nộp bài = ngày hoạt động; liên tiếp +1; gap > 1 ngày reset về 1; giữ `longest`) nhưng là giá trị **derived** suy ra từ các ngày `submitted_at` phân biệt trong `test_attempts` bằng truy vấn gaps-and-islands. Xem BR19 trong `01-BUSINESS-AND-BR.md` và mục ánh xạ trong `03-ER-TO-RELATIONAL-FD.md`. |
-| 6. Đọc code, thử kịch bản thay đổi nghiệp vụ | Cuối `01-BUSINESS-AND-BR.md` có mục "Kịch bản thử thay đổi nghiệp vụ": đổi `position` của một câu, thêm một ngày nộp bài (tính lại streak), thử chọn option của câu khác (bị composite FK chặn — thuộc BR10/BR11, không phải BR riêng), học sinh gắn nhãn câu đúng (bị chặn bởi BR17). |
+| 5. Streak là giá trị suy ra, không phải thực thể riêng | Không còn thực thể/bảng `user_streaks` / `Streak`. BR về streak giữ lại như định nghĩa nghiệp vụ (ngày có nộp bài = ngày hoạt động; liên tiếp +1; gap > 1 ngày reset về 1; giữ `longest`) nhưng là giá trị **derived** suy ra từ các ngày `submitted_at` phân biệt trong `test_attempts` bằng truy vấn gaps-and-islands. Xem BR16 trong `01-BUSINESS-AND-BR.md` và mục ánh xạ trong `03-ER-TO-RELATIONAL-FD.md`. |
+| 6. Đọc code, thử kịch bản thay đổi nghiệp vụ | Cuối `01-BUSINESS-AND-BR.md` có mục "Kịch bản thử thay đổi nghiệp vụ": đổi `position` của một câu, thêm một ngày nộp bài (tính lại streak), thử chọn option của câu khác (bị composite FK chặn — thuộc BR10/BR11, không phải BR riêng), học sinh gắn nhãn câu đúng (bị chặn bởi BR15). |
 
 ## Phụ lục: ghi chú viết tay của cô trên ảnh (đọc bằng muse-ember-1.1)
 
@@ -52,4 +52,4 @@ Mỗi người đọc code của nhóm mình rồi sửa theo đúng nghiệp v�
 
 ## Nguồn đối chiếu nghiệp vụ
 
-Nghiệp vụ được đối chiếu với repo gốc **read-only** `C:\Users\MHC\Desktop\ronansat-platform` (chỉ đọc tài liệu/mô hình chính, không sao chép mã và không ghi vào repo đó) và với `README.md` của repo này. Repo này không có `SPEC.md` riêng để đối chiếu.
+Nghiệp vụ được đối chiếu với repo sản phẩm gốc `ronansat-platform` ở chế độ chỉ đọc (chỉ đọc tài liệu/mô hình chính, không sao chép mã) và với `README.md` của repo này. Repo này không có `SPEC.md` riêng để đối chiếu.

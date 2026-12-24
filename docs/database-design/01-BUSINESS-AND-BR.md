@@ -1,13 +1,15 @@
 # Nghiệp vụ và Business Rules (BR)
 
-RonanSAT là nền tảng luyện thi SAT (mô phỏng Bluebook): học sinh làm bài theo module có bấm giờ, nộp bài để chấm điểm, xem lỗi sai, luyện từ vựng; giáo viên giao bài cho lớp; quản trị viên quản lý ngân hàng câu hỏi và người dùng.
+RonanSAT là nền tảng luyện thi SAT (mô phỏng Bluebook): học sinh làm bài theo module có bấm giờ, nộp bài để chấm điểm, xem lỗi sai; giáo viên giao bài cho lớp; quản trị viên quản lý ngân hàng câu hỏi và người dùng.
 
 Tài liệu này trình bày **đúng thứ tự cô yêu cầu**:
 
 - **Phần A — Phân tích nghiệp vụ trước:** thực thể nghiệp vụ là gì, mô phỏng nghiệp vụ thế nào, *Question* là gì, người dùng (Student / Teacher / Admin) tương tác ra sao, kèm kịch bản/user story.
-- **Phần B — Business Rules sau:** BR chỉ được rút ra *sau khi* đã phân tích nghiệp vụ ở Phần A. Bảng BR01–BR20 ở Phần B có cột "BR cũ tương ứng" để truy vết với bản trước.
+- **Phần B — Business Rules sau:** BR chỉ được rút ra *sau khi* đã phân tích nghiệp vụ ở Phần A. Bảng BR01–BR17 ở Phần B có cột "BR cũ tương ứng" để truy vết với bản trước.
 
-Nguồn đối chiếu: repo gốc read-only `C:\Users\MHC\Desktop\ronansat-platform` (chỉ tham chiếu tài liệu/mô hình nghiệp vụ chính, không sao chép mã) và `README.md` của repo này. Repo này không có `SPEC.md` riêng.
+Quy ước đánh số nhóm truy vấn dùng **theo repo**: R1 = ngân hàng đề/câu hỏi, R2 = làm bài & chấm điểm, R3 = người dùng & lớp học, R4 = cá nhân hoá & phân tích. Bản spec chung của nhóm đánh số khác (spec R1 là người dùng/lớp, R2 là ngân hàng câu hỏi) — khi trình bày với cô, cả nhóm thống nhất nói theo quy ước này của repo và nêu rõ ánh xạ khi đối chiếu spec.
+
+Nguồn đối chiếu: repo sản phẩm gốc `ronansat-platform` (nằm cùng máy với repo này, chỉ đọc tham chiếu tài liệu/mô hình nghiệp vụ chính, không sao chép mã) và `README.md` của repo này. Repo này không có `SPEC.md` riêng.
 
 ---
 
@@ -15,7 +17,7 @@ Nguồn đối chiếu: repo gốc read-only `C:\Users\MHC\Desktop\ronansat-plat
 
 ## A1. Các thực thể nghiệp vụ và ý nghĩa mô phỏng
 
-Hệ thống mô phỏng một vòng học tập: **người dùng** đăng nhập theo **vai trò** → **giáo viên** tổ chức **lớp học** và giao **bài kiểm tra (Test)** → **học sinh** làm bài trong từng **module (TestSection)** → mỗi module chứa các **câu hỏi (Question)** theo thứ tự → học sinh trả lời tạo thành **bài làm (TestAttempt)** gồm các **câu trả lời (AttemptAnswer / response)** → bài nộp được chấm (MCQ chọn đáp án đúng; SPR so đáp án số tương đương) → kết quả dùng để gắn nhãn lỗi (**MistakeLabel**), xem phân tích (**analytics**) và tính chuỗi ngày học (**streak**, suy ra — xem BR19). Từ vựng là luồng học phụ trợ: **VocabDeck → VocabCard → CardReview**.
+Hệ thống mô phỏng một vòng học tập: **người dùng** đăng nhập theo **vai trò** → **giáo viên** tổ chức **lớp học** và giao **bài kiểm tra (Test)** → **học sinh** làm bài trong từng **module (TestSection)** → mỗi module chứa các **câu hỏi (Question)** theo thứ tự → học sinh trả lời tạo thành **bài làm (TestAttempt)** gồm các **câu trả lời (AttemptAnswer / response)** → bài nộp được chấm (MCQ chọn đáp án đúng; SPR so đáp án số tương đương) → kết quả dùng để gắn nhãn lỗi (**MistakeLabel**), xem phân tích (**analytics**) và tính chuỗi ngày học (**streak**, suy ra — xem BR16).
 
 | Thực thể nghiệp vụ | Mô phỏng cái gì trong đời thực / trong hệ thống |
 | --- | --- |
@@ -30,7 +32,7 @@ Hệ thống mô phỏng một vòng học tập: **người dùng** đăng nh�
 | **TestAttempt** | Một lần học sinh làm một Test (hoặc một module sectional): bắt đầu, trả lời, nộp bài. Một attempt thuộc đúng một User và đúng một Test. |
 | **AttemptAnswer (response)** | Câu trả lời của học sinh cho đúng một Question trong đúng một TestAttempt. Ghi lại lựa chọn (MCQ) hoặc giá trị nhập (SPR), trạng thái bỏ trống và kết quả chấm suy ra khi nộp. |
 | **MistakeLabel** | Nhãn lỗi học sinh tự gắn cho một câu đã trả lời sai/bỏ trống (ví dụ: sai kiến thức, đọc nhầm đề, hết giờ...). |
-| **VocabDeck / VocabCard / CardReview** | Bộ từ vựng, thẻ từ, và lượt ôn thẻ (có kết quả ôn để lên lịch lặp lại ngắt quãng Leitner). **Phạm vi: thực thể khái niệm của ứng dụng Mongo hiện tại, NGOÀI 17 bảng OTAS của deliverable SQL này** — tài liệu này không giả vờ đã map chúng sang SQL (xem BR18). |
+| **VocabDeck / VocabCard / CardReview** | Bộ từ vựng, thẻ từ, và lượt ôn thẻ (có kết quả ôn để lên lịch lặp lại ngắt quãng Leitner). **Đã loại khỏi phạm vi**: không có trong 17 bảng OTAS và cũng đã bị cắt khỏi UI demo — chỉ còn nằm trong `lib/domain/vocab` như ví dụ của syllabus OOP, nên không có BR nào cho luồng này trong danh sách dưới đây. |
 
 Lưu ý về thứ tự câu hỏi: thứ tự của một câu hỏi **không thuộc về bản thân Test hay Question**. Một Question có thể được dùng trong nhiều module khác nhau, mỗi lần dùng có thể ở vị trí khác nhau. Vì vậy `position` là **thuộc tính của quan hệ contains giữa TestSection và Question** (mỗi cặp section–question có một position), không phải thuộc tính nhận dạng của Test hay Question. Đây là điểm cô hỏi ở BR3/BR4 — xem BR03, BR04 ở Phần B.
 
@@ -38,9 +40,9 @@ Lưu ý về thứ tự câu hỏi: thứ tự của một câu hỏi **không t
 
 | Actor | Tương tác chính với hệ thống |
 | --- | --- |
-| **Student** | Đăng nhập; được giáo viên ghi danh vào Classroom (teacher quản lý thành viên lớp — không tham gia bằng `join_code`, lược đồ SQL không có cột này); xem các Test được giao (hoặc thư viện practice); làm bài sectional/full-length trong phòng thi (đọc câu hỏi kèm đoạn văn/Desmos nếu cần, chọn đáp án MCQ hoặc nhập đáp án SPR, đánh dấu câu để xem lại, dùng bộ điều hướng câu hỏi); nộp bài để chấm; xem kết quả chi tiết (điểm quy đổi, đúng/sai/bỏ trống từng câu, lời giải); vào error log để gắn MistakeLabel, viết ghi chú, làm lại câu sai; xem thống kê/analytics; ôn từ vựng theo lịch. |
+| **Student** | Đăng nhập; được giáo viên ghi danh vào Classroom (teacher quản lý thành viên lớp — không tham gia bằng `join_code`, lược đồ SQL không có cột này); xem các Test được giao (hoặc thư viện practice); làm bài sectional/full-length trong phòng thi (đọc câu hỏi kèm đoạn văn/Desmos nếu cần, chọn đáp án MCQ hoặc nhập đáp án SPR, đánh dấu câu để xem lại, dùng bộ điều hướng câu hỏi); nộp bài để chấm; xem kết quả chi tiết (điểm quy đổi, đúng/sai/bỏ trống từng câu, lời giải); vào error log để gắn MistakeLabel, viết ghi chú, làm lại câu sai; xem thống kê/analytics. |
 | **Teacher** | Đăng nhập; tạo Classroom; quản lý thành viên lớp; chọn Test có sẵn và giao cho lớp kèm deadline; theo dõi tiến độ nộp bài của học sinh trong lớp. |
-| **Admin** | Đăng nhập; quản lý Test và ngân hàng Question (tạo/sửa MCQ & SPR, đáp án đúng, accepted answers); quản lý Role của người dùng; quản lý VocabDeck hệ thống. Mọi thao tác quản trị đều phải qua kiểm tra quyền ở tầng ứng dụng (Admin chỉ xem các chức năng admin — chi tiết thi hành quyền thuộc BR02). |
+| **Admin** | Đăng nhập; quản lý Test và ngân hàng Question (tạo/sửa MCQ & SPR, đáp án đúng, accepted answers); quản lý Role của người dùng. Mọi thao tác quản trị đều phải qua kiểm tra quyền ở tầng ứng dụng (Admin chỉ xem các chức năng admin — chi tiết thi hành quyền thuộc BR02). |
 
 Phân quyền cốt lõi: cùng một User có thể vừa là Student vừa là Teacher (ví dụ giáo viên cũng luyện tập) — vì vai trò đi qua quan hệ *has-role*, không nhét vào cột của User (xem BR01, BR02).
 
@@ -99,42 +101,35 @@ Là giáo viên, tôi tạo Classroom "SAT 2026 — Lớp A", ghi danh học sin
 
 ### Kịch bản 5 — Xem analytics kỹ năng yếu
 
-Là học sinh, sau nhiều attempt, tôi mở trang thống kê: xu hướng điểm full-length, độ chính xác theo section và theo domain/skill, câu đã làm, lịch học 12 tuần. Hệ thống chỉ ra các skill yếu nhất (ví dụ "Linear equations — độ chính xác thấp nhất") để tôi ưu tiên luyện sectional theo đúng kỹ năng đó. Mọi con số này đều suy ra từ các AttemptAnswer đã chấm (BR20), không có bảng thống kê riêng phải đồng bộ.
-
-### Kịch bản 6 (bổ sung) — Ôn từ vựng
-
-Tôi mở VocabDeck của mình, học các thẻ đến hạn, chấm từng thẻ Again/Hard/Good/Easy; mỗi lượt ôn tạo một CardReview và lên lịch lần ôn tiếp theo (Leitner). (Xem BR18 — luồng này thuộc ứng dụng Mongo hiện tại, ngoài 17 bảng SQL.)
+Là học sinh, sau nhiều attempt, tôi mở trang thống kê: xu hướng điểm full-length, độ chính xác theo section và theo domain/skill, câu đã làm, lịch học 12 tuần. Hệ thống chỉ ra các skill yếu nhất (ví dụ "Linear equations — độ chính xác thấp nhất") để tôi ưu tiên luyện sectional theo đúng kỹ năng đó. Mọi con số này đều suy ra từ các AttemptAnswer đã chấm (BR17), không có bảng thống kê riêng phải đồng bộ.
 
 ---
 
 # Phần B — Business Rules
 
-BR dưới đây được rút ra **sau** phân tích ở Phần A. Đánh số mới **liên tục BR01–BR20**. Cột cuối truy vết BR cũ: BR cũ bị xoá/thay đổi được ghi rõ (đặc biệt BR12 cũ).
+BR dưới đây được rút ra **sau** phân tích ở Phần A. Đánh số mới **liên tục BR01–BR17**. Cột cuối truy vết BR cũ: BR cũ bị xoá/thay đổi được ghi rõ (đặc biệt BR12 cũ).
 
 | Mã mới | Tên | Nội dung Business Rule | Thực thể / lưu trữ suy ra | BR cũ tương ứng |
 | --- | --- | --- | --- | --- |
-| BR01 | Nhận diện người dùng | Mỗi User có một định danh riêng; email đăng nhập là duy nhất, không hai tài khoản dùng chung một email. | User; lưu trữ: `profiles` (định danh + email duy nhất) | BR01 cũ |
+| BR01 | Nhận diện người dùng | Mỗi User có một định danh riêng: `username` là duy nhất toàn hệ thống, không phân biệt hoa thường. Email đăng nhập (nếu có) cũng duy nhất theo cùng cách — cột email để trống được (unique index một phần), username thì bắt buộc. | User; lưu trữ: `profiles` (username unique-lower bắt buộc, email unique-lower khi có) | BR01 cũ |
 | BR02 | Vai trò qua quan hệ has-role | User **không** mang cột role. Vai trò Student/Teacher/Admin thể hiện qua quan hệ *has-role* giữa User và Role; một User có nhiều Role, một Role có nhiều User. Mọi quyền (làm bài, giao bài, quản trị) suy ra từ tập role của user. | User — *has-role* — Role; lưu trữ: `profiles`, `roles`, `user_roles` | BR02 cũ |
 | BR03 | **Nhận diện Test** (viết lại theo ý kiến cô) | **Test được nhận dạng bởi chính nó (`test id`).** `position` **không** thuộc danh tính của Test: đổi `position` của một câu trong một module chỉ đổi thứ tự hiển thị của câu đó, **không** tạo thành Test mới và không đổi định danh của Test. | Test; `position` không nằm trong bảng Test (xem BR04) | BR03 cũ (viết lại) |
 | BR04 | **Nhận diện Question & position trong module** (viết lại) | **Question được nhận dạng bởi `question id` của chính nó.** Thứ tự của câu trong một module là thuộc tính **của quan hệ contains giữa TestSection và Question**: mỗi cặp (section, question) có đúng một `position`; trong một module không trùng `position`; module khác được trùng số position. Đổi `position` = cập nhật quan hệ contains, **không** tạo Question mới, không tạo Test mới. | Question; quan hệ *contains* (TestSection–Question) với thuộc tính `position`; lưu trữ: `questions` + bảng liên kết `test_questions` | BR04 cũ (viết lại) |
-| BR05 | Cấu trúc Test theo section/module | Một Test gồm một hoặc nhiều TestSection theo thứ tự nghiệp vụ; mỗi TestSection thuộc đúng một Test. Full-length gồm các section Reading & Writing + Math; sectional gồm đúng một section/module được chọn. | Test — *has-section* — TestSection; lưu trữ: `tests`, `test_sections` | BR05 cũ |
-| BR06 | Chuyên biệt hoá Question: MCQ / SPR | Mọi Question đúng một loại: MCQ **hoặc** SPR (disjoint, total). MCQ không có accepted answers dạng nhập tự do; SPR không có Option trắc nghiệm. Cách chấm theo loại ở BR07/BR08. | Question ⊇ {MCQ, SPR}; lưu trữ: `questions` với cột phân loại loại câu (điều kiện loại ở tầng vật lý) | BR06 cũ |
-| BR07 | Đáp án đúng của MCQ | Mỗi MCQ có ít nhất một Option đúng. Học sinh đúng khi lựa chọn trùng một correct option; lựa chọn khác hoặc bỏ trống đều sai. | Question — *has-option* — Option; correct option là tập con của Option thuộc câu đó; lưu trữ: `question_options`, `question_correct_options` | BR07 cũ |
-| BR08 | Accepted answers tương đương của SPR | Mỗi SPR có một tập AcceptedAnswer gồm các cách viết tương đương **số học** của đáp án (`0.5` = `.5` = `1/2` = `3/6`). Chấm theo **giá trị số**, không theo chuỗi: chuẩn hoá cả `accepted_answer` lẫn đáp án học sinh bằng biểu thức SQL thuần (phân số a/b → a::numeric/b::numeric khi mẫu số ≠ 0; số thập phân/nguyên → ::numeric sau kiểm tra regex số học; còn lại không khớp số — xem R2.Q4). | Question(SPR) — *has-accepted-answer* — AcceptedAnswer; lưu trữ: `question_spr_accepted_answers` | BR08 cũ |
+| BR05 | Cấu trúc Test theo section/module + vòng đời Test | Một Test gồm một hoặc nhiều TestSection theo thứ tự nghiệp vụ; mỗi TestSection thuộc đúng một Test. Full-length gồm các section Reading & Writing + Math; sectional gồm đúng một section/module được chọn. Test cũng có vòng đời: trạng thái **Draft / Published / Archived** (chỉ Published mới luyện tập/lọc hiển thị — xem R1.Q1) và phạm vi **Public** (thấy trong thư viện luyện tập) / **Private** (chỉ thấy qua bài giao của lớp). | Test — *has-section* — TestSection; lưu trữ: `tests` (`status`, `visibility`), `test_sections` | BR08 cũ; BR07 cũ (vòng đời + phạm vi) |
+| BR06 | Chuyên biệt hoá Question: MCQ / SPR | Mọi Question đúng một loại: MCQ **hoặc** SPR (disjoint, total). MCQ không có accepted answers dạng nhập tự do; SPR không có Option trắc nghiệm. Sai loại (thêm Option cho SPR, ghi text cho MCQ...) bị chặn ở tầng DB bằng trigger kiểm tra loại câu (xem mục trigger trong `03-ER-TO-RELATIONAL-FD.md`). Cách chấm theo loại ở BR07/BR08. | Question ⊇ {MCQ, SPR}; lưu trữ: `questions` với cột phân loại loại câu + trigger loại | BR05 cũ, BR06 cũ |
+| BR07 | Đáp án đúng của MCQ | Mỗi MCQ có **đúng một** Option đúng (khoá chính `question_correct_options` theo question ép điều này). Học sinh đúng khi lựa chọn trùng correct option đó; lựa chọn khác hoặc bỏ trống đều sai. | Question — *has-option* — Option; đúng một correct option thuộc câu đó; lưu trữ: `question_options`, `question_correct_options` | BR05 cũ |
+| BR08 | Accepted answers tương đương của SPR | Mỗi SPR có một tập AcceptedAnswer gồm các cách viết tương đương **số học** của đáp án (`0.5` = `.5` = `1/2` = `3/6`). Chấm theo **giá trị số**, không theo chuỗi: chuẩn hoá cả `accepted_answer` lẫn đáp án học sinh bằng biểu thức SQL thuần (phân số a/b → a::numeric/b::numeric khi mẫu số ≠ 0; số thập phân/nguyên → ::numeric sau kiểm tra regex số học; còn lại không khớp số — xem R2.Q4). | Question(SPR) — *has-accepted-answer* — AcceptedAnswer; lưu trữ: `question_spr_accepted_answers` | BR06 cũ |
 | BR09 | Vòng đời TestAttempt | Một attempt thuộc đúng một User và đúng một Test; trạng thái đi từ đang làm → đã nộp **đúng một lần**; sau nộp không ghi/sửa AttemptAnswer. Một user được có nhiều attempt cho cùng một Test. | User — *takes* — TestAttempt — *on* — Test; lưu trữ: `test_attempts` | BR09 cũ |
-| BR10 | Đáp án trắc nghiệm thuộc về chính câu đó | Lựa chọn MCQ ghi trong một AttemptAnswer phải là một Option của **chính** Question mà AttemptAnswer đó trả lời — không được chọn option của câu khác. Đây là hệ quả thi hành ở tầng vật lý bằng composite FK (xem tài liệu ánh xạ), **không còn là BR riêng** — phần này trước đây là BR12 cũ. | AttemptAnswer — *chooses* — Option (cùng Question); lưu trữ: `attempt_answers` + `question_options`/`question_correct_options` | BR10 cũ; **gộp BR12 cũ (bị loại) ở tầng vật lý** |
-| BR11 | AttemptAnswer thuộc đúng attempt–question hợp lệ | Mỗi AttemptAnswer gắn đúng một TestAttempt và đúng một Question; Question đó phải nằm trong một TestSection của Test mà attempt đang làm (qua quan hệ contains có `position`, BR04) — không trả lời được câu ngoài đề. Thi hành bằng composite FK ở tầng vật lý; phần cấm chọn chéo này trước đây nằm rải rác trong BR12 cũ. | TestAttempt — *has-response* — AttemptAnswer — *for* — Question (trong đề); lưu trữ: `attempt_answers`, `test_questions` | BR11 cũ; **gộp BR12 cũ (bị loại) ở tầng vật lý** |
-| BR12 | Chấm điểm suy ra; bỏ trống = sai | Kết quả đúng/sai và điểm quy đổi là giá trị **suy ra** tại lúc nộp từ BR07/BR08 + tập AttemptAnswer; không có đáp án nộp nào được sửa sau nộp; câu bỏ trống (omitted) tính sai, không phạt thêm ngoài việc mất điểm câu đó. | TestAttempt.scaled score & trạng thái đúng/sai từng câu suy ra; lưu trữ điểm đã tính trên `test_attempts` (kết quả thời điểm nộp) | BR13 cũ |
-| BR13 | Giao bài cho lớp kèm deadline | Giáo viên giao một Test cho đúng một Classroom kèm deadline; học sinh là thành viên lớp mới thấy/nhận bài giao đó; nộp sau deadline bị ràng buộc theo chính sách của bài giao. | Classroom — *assigned* — Test (với deadline); lưu trữ: `teacher_groups`, `group_memberships`, `test_group_assignments` | BR14 cũ |
-| BR14 | Quyền truy cập theo role & tư cách lớp | Student chỉ làm các Test được mở/giao cho mình (hoặc thư viện practice công khai); Teacher quản lý lớp của chính mình; Admin quản lý ngân hàng Test/Question và Role. Quyền suy ra từ BR02 + membership, không suy ra từ cột riêng trên User. | User/Role/Classroom membership; thi hành ở tầng ứng dụng trên nền `user_roles`, `group_memberships` | BR15 cũ |
-| BR15 | Error log khử trùng theo user–question | Mỗi (User, Question) có tối đa một mục lỗi đang mở trong error log: các lần sai lặp lại của cùng một câu gộp vào cùng một mục; làm lại đúng tự resolve mục đó. **Trạng thái thi hành: derived/app-level** — error-log là bản suy ra/dedup từ các attempt_answers sai (ở app Mongo hiện tại); trong lược đồ SQL không có bảng error-log riêng, tương đương truy vấn là gắn nhãn R4.Q5/Q6 trên nền `attempt_answers` đã chấm. Không khẳng định đã lưu trữ dedup trong SQL. | User — *has-error-for* — Question (suy ra từ các AttemptAnswer sai); lưu trữ nền: `attempt_answers` đã chấm + nhãn ở BR17 | BR16 cũ |
-| BR16 | Làm lại đúng thì tự resolve | Khi học sinh làm lại một câu sai trong error log và trả lời đúng, mục lỗi tương ứng chuyển sang resolved mà không cần thao tác tay. **Trạng thái thi hành: derived/app-level** (như BR15) — `resolved` không phải cột trong SQL; SQL chỉ lưu nền gắn nhãn (`attempt_answer_reasons`), việc tự resolve suy ra ở tầng ứng dụng khi xuất hiện attempt_answers đúng cho cùng user–question. | MistakeLabel / trạng thái error-log suy ra; lưu trữ: `attempt_answer_reasons` khi gắn nhãn (BR17) | BR17 cũ |
-| BR17 | **Chỉ gắn MistakeLabel cho câu sai/bỏ trống** | Học sinh chỉ gắn được MistakeLabel cho một câu đã trả lời **sai hoặc bỏ trống** trong một attempt đã nộp. Gắn nhãn cho câu **đúng bị chặn**. Nhãn ghi theo attempt–answer cụ thể (và có thể suy rộng theo user–question). | MistakeLabel gắn với AttemptAnswer; lưu trữ: `user_review_reasons`, `attempt_answer_reasons` | BR18 cũ |
-| BR18 | Từ vựng: deck sở hữu card, review lên lịch | Mỗi VocabCard thuộc đúng một VocabDeck; mỗi lượt ôn là một CardReview ghi kết quả; thẻ lên lịch ôn tiếp theo suy ra từ lịch sử review (Leitner: Again/Hard/Good/Easy). **Trạng thái thi hành: chỉ ở mức khái niệm** — VocabDeck/VocabCard/CardReview thuộc ứng dụng Mongo hiện tại, **ngoài 17 bảng OTAS** của deliverable SQL này; SQL không có bảng từ vựng nào và không giả vờ đã map. | VocabDeck — *contains* — VocabCard — *reviewed-in* — CardReview (mức khái niệm — xem tài liệu ER) | BR19 cũ |
-| BR19 | **Streak là giá trị suy ra, không phải thực thể/bảng riêng** | Ngày có ít nhất một attempt nộp bài = một ngày hoạt động. Chuỗi ngày hoạt động **liên tiếp** tính +1 theo ngày; khoảng trống > 1 ngày reset streak hiện tại về 1; `longest` là chuỗi liên tiếp dài nhất từng đạt. Streak **không tồn tại độc lập** — suy ra từ tập ngày `submitted_at` **phân biệt** trong `test_attempts` bằng truy vấn gaps-and-islands. **Không có bảng `user_streaks`.** | Không thực thể riêng; giá trị derived từ `test_attempts.submitted_at` (xem tài liệu ánh xạ) | BR20 cũ (bỏ bảng `user_streaks`, giữ định nghĩa nghiệp vụ) |
-| BR20 | Analytics suy ra | Mọi thống kê (xu hướng điểm, độ chính xác theo section/domain/skill, skill yếu nhất, heatmap hoạt động) suy ra từ các AttemptAnswer đã chấm và Question (domain/skill) của chúng; không có bảng tổng hợp phải đồng bộ riêng. Định nghĩa chi tiết leaderboard/báo cáo ở mục "BR20 chi tiết" ngay dưới bảng (không đánh số lại). | Read-model suy ra từ `test_attempts` + `attempt_answers` + `questions` | BR21 cũ |
+| BR10 | Đáp án trắc nghiệm thuộc về chính câu đó | Lựa chọn MCQ ghi trong một AttemptAnswer phải là một Option của **chính** Question mà AttemptAnswer đó trả lời — không được chọn option của câu khác. Thi hành ở tầng vật lý bằng composite FK `(question_id, selected_option_id)` (xem tài liệu ánh xạ). Đây chính là nội dung BR12 cũ (answer-choice ownership), nay là một BR nghiệp vụ bình thường thay vì bị trình bày như một kỹ thuật riêng. | AttemptAnswer — *chooses* — Option (cùng Question); lưu trữ: `attempt_answers` + `question_options`/`question_correct_options` | BR12 cũ |
+| BR11 | AttemptAnswer thuộc đúng attempt–question hợp lệ | Mỗi AttemptAnswer gắn đúng một TestAttempt và đúng một Question; Question đó phải nằm trong một TestSection của Test mà attempt đang làm (qua quan hệ contains có `position`, BR04) — không trả lời được câu ngoài đề. Thi hành bằng composite FK ở tầng vật lý. | TestAttempt — *has-response* — AttemptAnswer — *for* — Question (trong đề); lưu trữ: `attempt_answers`, `test_questions` | Mới (slide cũ không có) |
+| BR12 | Chấm điểm suy ra; bỏ trống = sai | Kết quả đúng/sai và điểm quy đổi là giá trị **suy ra** tại lúc nộp từ BR07/BR08 + tập AttemptAnswer; không có đáp án nộp nào được sửa sau nộp; câu bỏ trống (omitted) tính sai, không phạt thêm ngoài việc mất điểm câu đó. | TestAttempt.scaled score & trạng thái đúng/sai từng câu suy ra; lưu trữ điểm đã tính trên `test_attempts` (kết quả thời điểm nộp) | BR09 cũ (phần tính điểm) |
+| BR13 | Giao bài cho lớp kèm deadline | Giáo viên giao một Test cho đúng một Classroom kèm deadline; người giao được ghi nhận (`assigned_by_user_id`, phải là giáo viên chủ lớp); học sinh là thành viên lớp mới thấy/nhận bài giao đó; nộp sau deadline bị ràng buộc theo chính sách của bài giao. | Classroom — *assigned* — Test (với deadline, người giao); lưu trữ: `teacher_groups`, `group_memberships`, `test_group_assignments` | BR15 cũ |
+| BR14 | Quyền truy cập theo role & tư cách lớp | Chỉ User mang role **Teacher** mới được tạo Classroom và giao bài (thi hành bằng trigger ở tầng DB, bổ sung cùng đợt); mỗi Classroom đúng một Teacher chủ lớp. Student chỉ làm các Test được mở/giao cho mình (hoặc thư viện practice công khai); Teacher quản lý lớp của chính mình; Admin quản lý ngân hàng Test/Question và Role. Quyền suy ra từ BR02 + membership, không suy ra từ cột riêng trên User. | User/Role/Classroom membership; thi hành ở tầng ứng dụng + trigger trên nền `user_roles`, `group_memberships` | BR13 cũ (chỉ teacher tạo lớp), BR20 cũ (báo cáo theo lớp) |
+| BR15 | **Chỉ gắn MistakeLabel cho câu sai/bỏ trống** | Học sinh chỉ gắn được MistakeLabel cho một câu đã trả lời **sai hoặc bỏ trống** trong một attempt đã nộp. Gắn nhãn cho câu **đúng bị chặn**. Nhãn ghi theo attempt–answer cụ thể. (Việc error-log khử trùng theo user–question và tự resolve khi làm lại đúng là hành vi tầng ứng dụng của bản demo Mongo cũ — không phải BR của thiết kế SQL này, không có bảng riêng trong 17 bảng.) | MistakeLabel gắn với AttemptAnswer; lưu trữ: `user_review_reasons`, `attempt_answer_reasons` | BR16 cũ, BR17 cũ |
+| BR16 | **Streak là giá trị suy ra, không phải thực thể/bảng riêng** | Ngày có ít nhất một attempt nộp bài = một ngày hoạt động. Chuỗi ngày hoạt động **liên tiếp** tính +1 theo ngày; khoảng trống > 1 ngày reset streak hiện tại về 1; `longest` là chuỗi liên tiếp dài nhất từng đạt. Streak **không tồn tại độc lập** — suy ra từ tập ngày `submitted_at` **phân biệt** trong `test_attempts` bằng truy vấn gaps-and-islands. **Không có bảng `user_streaks`.** | Không thực thể riêng; giá trị derived từ `test_attempts.submitted_at` (xem tài liệu ánh xạ) | BR18 cũ (bỏ bảng `user_streaks`, giữ định nghĩa nghiệp vụ) |
+| BR17 | Analytics suy ra | Mọi thống kê (xu hướng điểm, độ chính xác theo section/domain/skill, skill yếu nhất, heatmap hoạt động) suy ra từ các AttemptAnswer đã chấm và Question (domain/skill) của chúng; không có bảng tổng hợp phải đồng bộ riêng. Định nghĩa chi tiết leaderboard/báo cáo ở mục "BR17 chi tiết" ngay dưới bảng. | Read-model suy ra từ `test_attempts` + `attempt_answers` + `questions` | BR19 cũ, BR20 cũ, BR21 cũ |
 
-### BR20 chi tiết: phân biệt leaderboard và hai loại báo cáo
+### BR17 chi tiết: phân biệt leaderboard và hai loại báo cáo
 
 **Leaderboard global (toàn hệ thống) vs. leaderboard classroom (một lớp)** — cùng một thứ tự xếp hạng, khác tập học sinh (cohort) được xếp:
 
@@ -145,9 +140,9 @@ BR dưới đây được rút ra **sau** phân tích ở Phần A. Đánh số 
 | Đồng hạng | `DENSE_RANK()` trên cả ba tiêu chí: bằng nhau hoàn toàn xếp cùng hạng, hạng không có khoảng trống (1, 1, 2…) | Y hệt |
 | Học sinh 0 attempt | **Vẫn có mặt** ở cuối bảng: `best_score` NULL xếp cuối (`NULLS LAST`), streak/attempts = 0 (nhờ dựa trên tập students, LEFT JOIN) | Vẫn có mặt nếu là thành viên lớp nhưng chưa nộp attempt nào |
 
-Cả streak trong leaderboard đều là streak **hiện tại** suy ra theo BR19 (gaps-and-islands trên các ngày `submitted_at` phân biệt; chuỗi đã đứt quá 1 ngày thì streak hiện tại = 0).
+Cả streak trong leaderboard đều là streak **hiện tại** suy ra theo BR16 (gaps-and-islands trên các ngày `submitted_at` phân biệt; chuỗi đã đứt quá 1 ngày thì streak hiện tại = 0).
 
-**Báo cáo cá nhân (một học sinh) vs. báo cáo tổng hợp lớp (giáo viên)** — đều suy ra (BR20), khác phạm vi và câu hỏi trả lời:
+**Báo cáo cá nhân (một học sinh) vs. báo cáo tổng hợp lớp (giáo viên)** — đều suy ra (BR17), khác phạm vi và câu hỏi trả lời:
 
 | | Báo cáo cá nhân — một học sinh | Báo cáo tổng hợp lớp — một Classroom |
 | --- | --- | --- |
@@ -161,14 +156,20 @@ Phân biệt này cũng là ranh giới truy vấn: R4.Q1 là cá nhân (một u
 
 | BR cũ | Số phận | Ghi chú |
 | --- | --- | --- |
-| BR01, BR02 | → BR01, BR02 | Giữ nguyên nội dung. |
+| BR01, BR02 | → BR01, BR02 | Giữ nguyên (BR01 sửa wording: khoá duy nhất là `username`, email là tuỳ chọn). |
 | BR03, BR04 | → BR03, BR04 (**viết lại**) | `position` không quyết định danh tính Test/Question (ý kiến cô, mục 2). |
-| BR05, BR06, BR07 | → BR05, BR06, BR07 | Giữ nguyên. |
-| BR08 (accepted answers) | → BR08 | Giữ nguyên. |
-| BR09 cũ (vòng đời attempt) | → BR09 | Giữ nguyên, đánh số lại sau khi bỏ BR12 cũ. |
-| BR10, BR11 | → BR10, BR11 | **Gộp thêm BR12 cũ ở tầng vật lý** (composite FK) — không còn BR riêng về answer-choice ownership. |
-| BR12 cũ (answer-choice ownership) | **LOẠI khỏi danh sách BR riêng** | Cô chê thừa: đây là hệ quả thi hành của BR10+BR11 ở tầng thiết kế vật lý (composite FK), mô tả trong `03-ER-TO-RELATIONAL-FD.md`. |
-| BR13 cũ → BR20 cũ | → BR12 → BR20 | Dịch số −1 do loại BR12 cũ; nội dung giữ nguyên trừ BR19 mới (streak suy ra, bỏ bảng riêng). |
+| BR08 (cấu trúc module) + BR07 (vòng đời/phạm vi) | → BR05 | Gộp vòng đời Draft/Published/Archived + Public/Private vào BR05; hai cột `status`/`visibility` trên `tests`. |
+| BR05, BR06 (loại câu hỏi) | → BR06 | BR07 mới (đúng một đáp án đúng) cũng suy từ BR05 cũ. |
+| BR06 (SPR tương đương) | → BR08 | Giữ nguyên nội dung chấm theo giá trị số. |
+| BR09 (vòng đời attempt) | → BR09 | Giữ nguyên. Phần tính điểm của BR09 cũ → BR12 mới. |
+| BR12 (answer-choice ownership) | → BR10 | Nay là BR10 bình thường, thi hành bằng composite FK; số hiệu BR12 mới dành cho chấm điểm nên khi đối chiếu slide cũ phải đọc cột này, không đọc theo số. |
+| — (mới) | → BR11 | Câu trả lời phải thuộc đúng đề của attempt; slide cũ không có, thi hành bằng composite FK. |
+| BR15 (giao bài) | → BR13 | Thêm người giao (`assigned_by_user_id` = giáo viên chủ lớp). |
+| BR13 (chỉ teacher tạo lớp) + BR20 (báo cáo lớp) | → BR14 | Gộp quyền theo role/lớp; phần chỉ-teacher thi hành bằng trigger tầng DB. |
+| BR16, BR17 (gắn nhãn) | → BR15 | BR cũ về error-log khử trùng/tự-resolve bị loại khỏi danh sách (hành vi ứng dụng, không có bảng SQL riêng). |
+| BR18 (streak) | → BR16 | Giữ định nghĩa nghiệp vụ, bỏ bảng `user_streaks`, tính suy ra. |
+| BR19, BR20, BR21 (ranking/analytics) | → BR17 | Gộp thành analytics suy ra + mục chi tiết hoá leaderboard/báo cáo. |
+| BR19 cũ (từ vựng) | **Loại khỏi danh sách BR** | Vocab không có bảng trong 17 bảng và không còn trong demo UI; không giữ BR để tránh bị hỏi "bảng đâu". |
 
 ## Kịch bản thử thay đổi nghiệp vụ
 
@@ -180,7 +181,7 @@ Admin đổi vị trí một câu hỏi trong Math module 1 (ví dụ câu ở v
 
 ### 2. Thêm một ngày nộp bài (tính lại streak)
 
-Học sinh vốn có chuỗi hoạt động 3 ngày liên tiếp, hôm nay nộp thêm một bài: streak hiện tại thành 4, `longest` cập nhật nếu vượt đỉnh cũ. Nếu ngày nộp mới cách ngày gần nhất 3 ngày, streak reset về 1 nhưng `longest` giữ nguyên. Tất cả đều **tính lại** từ tập ngày `submitted_at` phân biệt trong `test_attempts` (gaps-and-islands, BR19) — không có dòng `user_streaks` nào phải sửa, cũng không có thực thể streak độc lập để xoá/viết lại.
+Học sinh vốn có chuỗi hoạt động 3 ngày liên tiếp, hôm nay nộp thêm một bài: streak hiện tại thành 4, `longest` cập nhật nếu vượt đỉnh cũ. Nếu ngày nộp mới cách ngày gần nhất 3 ngày, streak reset về 1 nhưng `longest` giữ nguyên. Tất cả đều **tính lại** từ tập ngày `submitted_at` phân biệt trong `test_attempts` (gaps-and-islands, BR16) — không có dòng `user_streaks` nào phải sửa, cũng không có thực thể streak độc lập để xoá/viết lại.
 
 ### 3. Thử chọn option của câu khác
 
@@ -188,4 +189,4 @@ Trong lúc làm bài, học sinh (hoặc một truy vấn lỗi) cố ghi Attemp
 
 ### 4. Học sinh gắn nhãn cho một câu đã làm đúng
 
-Học sinh mở kết quả một attempt đã nộp, cố gắn MistakeLabel "sai kiến thức" cho một câu chấm đúng. Hệ thống **chặn** theo **BR17**: nhãn lỗi chỉ gắn cho câu sai/bỏ trống. Ngược lại, gắn nhãn cho câu sai thì được, và làm lại câu đó đúng sẽ tự resolve mục lỗi (BR16).
+Học sinh mở kết quả một attempt đã nộp, cố gắn MistakeLabel "sai kiến thức" cho một câu chấm đúng. Hệ thống **chặn** theo **BR15**: nhãn lỗi chỉ gắn cho câu sai/bỏ trống. Ngược lại, gắn nhãn cho câu sai thì được.

@@ -498,64 +498,7 @@ async function verifyAll() {
         results.push({ test: "22. User: Stats endpoint", status: e.response?.status || e.message, passed: false });
     }
 
-    // 23. Vocab Decks (GET /api/vocab/decks)
-    try {
-        const decksRes = await axios.get(`${baseUrl}/api/vocab/decks`, {
-            headers: { Cookie: studentCookie },
-        });
-        const decks = decksRes.data?.decks || [];
-        const passed = decksRes.status === 200 && decks.length >= 3;
-        results.push({
-            test: "23. Vocab: List decks (GET /api/vocab/decks)",
-            status: decksRes.status,
-            passed,
-            note: `Found ${decks.length} seeded SAT decks: "${decks.map((d: any) => d.title).join(", ")}"`,
-        });
-    } catch (e: any) {
-        results.push({ test: "23. Vocab: List decks", status: e.response?.status || e.message, passed: false });
-    }
-
-    // 24. Vocab Due Cards (GET /api/vocab/due)
-    let dueCardId = "";
-    try {
-        const dueRes = await axios.get(`${baseUrl}/api/vocab/due`, {
-            headers: { Cookie: studentCookie },
-        });
-        const dueCards = dueRes.data?.dueCards || dueRes.data?.cards || [];
-        if (dueCards.length > 0) dueCardId = dueCards[0]._id;
-        const passed = dueRes.status === 200 && dueCards.length > 0;
-        results.push({
-            test: "24. Vocab: Get due cards for spaced repetition (GET /api/vocab/due)",
-            status: dueRes.status,
-            passed,
-            note: `Cards due today: ${dueCards.length} | First word: "${dueCards[0]?.word}"`,
-        });
-    } catch (e: any) {
-        results.push({ test: "24. Vocab: Get due cards", status: e.response?.status || e.message, passed: false });
-    }
-
-    // 25. Vocab Leitner Review (POST /api/vocab/cards/:id/review)
-    try {
-        const reviewRes = await axios.post(
-            `${baseUrl}/api/vocab/cards/${dueCardId}/review`,
-            { grade: "good" },
-            {
-                headers: { Cookie: studentCookie },
-            }
-        );
-        const card = reviewRes.data?.card || reviewRes.data;
-        const passed = reviewRes.status === 200 && card?.box >= 2 && !!card?.nextReviewDate;
-        results.push({
-            test: `25. Vocab: Leitner review card (POST /api/vocab/cards/${dueCardId}/review)`,
-            status: reviewRes.status,
-            passed,
-            note: `Word: "${card?.word}", new Box: ${card?.box}, nextReview: ${card?.nextReviewDate?.slice(0, 10)}`,
-        });
-    } catch (e: any) {
-        results.push({ test: "25. Vocab: Leitner review", status: e.response?.status || e.message, passed: false });
-    }
-
-    // 26. Admin Metrics (GET /api/admin/metrics)
+    // 23. Admin Metrics (GET /api/admin/metrics)
     try {
         const metricsRes = await axios.get(`${baseUrl}/api/admin/metrics`, {
             headers: { Cookie: adminCookie },
@@ -565,16 +508,16 @@ async function verifyAll() {
         const attemptCount = m?.totalAttempts ?? m?.attemptsCount ?? 0;
         const passed = metricsRes.status === 200 && userCount >= 2 && attemptCount > 0;
         results.push({
-            test: "26. Admin: Overview metrics (GET /api/admin/metrics)",
+            test: "23. Admin: Overview metrics (GET /api/admin/metrics)",
             status: metricsRes.status,
             passed,
             note: `Users: ${userCount}, Attempts: ${attemptCount}, Tests: ${m?.testsCount}`,
         });
     } catch (e: any) {
-        results.push({ test: "26. Admin: Overview metrics", status: e.response?.status || e.message, passed: false });
+        results.push({ test: "23. Admin: Overview metrics", status: e.response?.status || e.message, passed: false });
     }
 
-    // 27. Admin Tests List (GET /api/admin/tests)
+    // 24. Admin Tests List (GET /api/admin/tests)
     try {
         const adminTestsRes = await axios.get(`${baseUrl}/api/admin/tests`, {
             headers: { Cookie: adminCookie },
@@ -582,16 +525,16 @@ async function verifyAll() {
         const tests = adminTestsRes.data?.tests || [];
         const passed = adminTestsRes.status === 200 && tests.length >= 2;
         results.push({
-            test: "27. Admin: List tests (GET /api/admin/tests)",
+            test: "24. Admin: List tests (GET /api/admin/tests)",
             status: adminTestsRes.status,
             passed,
             note: `Tests count: ${tests.length}`,
         });
     } catch (e: any) {
-        results.push({ test: "27. Admin: List tests", status: e.response?.status || e.message, passed: false });
+        results.push({ test: "24. Admin: List tests", status: e.response?.status || e.message, passed: false });
     }
 
-    // 28. Admin Create & Delete Test (POST /api/admin/tests & DELETE /api/admin/tests/:id)
+    // 25. Admin Create & Delete Test (POST /api/admin/tests & DELETE /api/admin/tests/:id)
     try {
         const createTestRes = await axios.post(
             `${baseUrl}/api/admin/tests`,
@@ -614,16 +557,16 @@ async function verifyAll() {
         });
         const passed = createTestRes.status === 201 && deleteRes.status === 200;
         results.push({
-            test: "28. Admin: Create & Delete Test (POST & DELETE /api/admin/tests)",
+            test: "25. Admin: Create & Delete Test (POST & DELETE /api/admin/tests)",
             status: `${createTestRes.status} & ${deleteRes.status}`,
             passed,
             note: `Created and cleaned up test ${createdTestId}`,
         });
     } catch (e: any) {
-        results.push({ test: "28. Admin: Create & Delete Test", status: e.response?.status || e.message, passed: false });
+        results.push({ test: "25. Admin: Create & Delete Test", status: e.response?.status || e.message, passed: false });
     }
 
-    // 29. Admin Users List (GET /api/admin/users)
+    // 26. Admin Users List (GET /api/admin/users)
     try {
         const usersRes = await axios.get(`${baseUrl}/api/admin/users`, {
             headers: { Cookie: adminCookie },
@@ -631,54 +574,26 @@ async function verifyAll() {
         const users = usersRes.data?.users || [];
         const passed = usersRes.status === 200 && users.length >= 2;
         results.push({
-            test: "29. Admin: List users (GET /api/admin/users)",
+            test: "26. Admin: List users (GET /api/admin/users)",
             status: usersRes.status,
             passed,
             note: `Users count: ${users.length} (Admin + Students)`,
         });
     } catch (e: any) {
-        results.push({ test: "29. Admin: List users", status: e.response?.status || e.message, passed: false });
+        results.push({ test: "26. Admin: List users", status: e.response?.status || e.message, passed: false });
     }
 
-    // 30. Admin Vocab Decks Create & Delete (POST & DELETE /api/admin/vocab/decks)
-    try {
-        const createDeckRes = await axios.post(
-            `${baseUrl}/api/admin/vocab/decks`,
-            {
-                title: "E2E Automated Vocab Deck",
-                description: "Temporary deck for E2E verification",
-                isPublic: true,
-            },
-            {
-                headers: { Cookie: adminCookie },
-            }
-        );
-        const createdDeckId = createDeckRes.data?.deck?._id;
-        const deleteDeckRes = await axios.delete(`${baseUrl}/api/admin/vocab/decks/${createdDeckId}`, {
-            headers: { Cookie: adminCookie },
-        });
-        const passed = createDeckRes.status === 201 && deleteDeckRes.status === 200;
-        results.push({
-            test: "30. Admin: Create & Delete Vocab Deck (POST & DELETE /api/admin/vocab/decks)",
-            status: `${createDeckRes.status} & ${deleteDeckRes.status}`,
-            passed,
-            note: `Created and cleaned up deck ${createdDeckId}`,
-        });
-    } catch (e: any) {
-        results.push({ test: "30. Admin: Create & Delete Vocab Deck", status: e.response?.status || e.message, passed: false });
-    }
-
-    // 31. Offline Asset: Demo figure file (GET /demo-figures/fig-767707cf65cdd50f.png)
+    // 27. Offline Asset: Demo figure file (GET /demo-figures/fig-767707cf65cdd50f.png)
     try {
         const figRes = await axios.get(`${baseUrl}/demo-figures/fig-767707cf65cdd50f.png`);
         results.push({
-            test: "31. Offline Assets: Demo figure served (GET /demo-figures/...png)",
+            test: "27. Offline Assets: Demo figure served (GET /demo-figures/...png)",
             status: figRes.status,
             passed: figRes.status === 200,
             note: `Content-Type: ${figRes.headers["content-type"]}`,
         });
     } catch (e: any) {
-        results.push({ test: "31. Offline Assets: Demo figure served", status: e.response?.status || e.message, passed: false });
+        results.push({ test: "27. Offline Assets: Demo figure served", status: e.response?.status || e.message, passed: false });
     }
 
     // Summary

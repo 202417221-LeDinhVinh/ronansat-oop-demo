@@ -3,13 +3,10 @@ import {
     ITestRepository,
     IQuestionRepository,
     IAttemptRepository,
-    IVocabDeckRepository,
-    IVocabCardRepository,
 } from "../ports";
 import { User, Role } from "../../domain/user";
 import { Test, Section } from "../../domain/test";
 import { Question, QuestionFactory, QuestionDifficulty } from "../../domain/question";
-import { VocabDeck, VocabCard } from "../../domain/vocab";
 import { NotFoundError, ValidationError } from "../../domain/shared";
 
 export interface AdminOverviewMetrics {
@@ -53,28 +50,16 @@ export interface CreateQuestionDTO {
     imageUrl?: string;
 }
 
-export interface CreateSystemDeckDTO {
-    title: string;
-    description: string;
-    cards?: {
-        word: string;
-        partOfSpeech: string;
-        definition: string;
-        exampleSentence: string;
-    }[];
-}
 
 /**
- * Service managing administrative operations (tests, questions, users, vocab system decks, metrics).
+ * Service managing administrative operations (tests, questions, users, metrics).
  */
 export class AdminService {
     public constructor(
         private readonly userRepo: IUserRepository,
         private readonly testRepo: ITestRepository,
         private readonly questionRepo: IQuestionRepository,
-        private readonly attemptRepo: IAttemptRepository,
-        private readonly deckRepo: IVocabDeckRepository,
-        private readonly cardRepo: IVocabCardRepository
+        private readonly attemptRepo: IAttemptRepository
     ) {}
 
     public async getOverviewMetrics(): Promise<AdminOverviewMetrics> {
@@ -219,72 +204,5 @@ export class AdminService {
             throw new NotFoundError(`User with id "${userId}" not found`);
         }
         return updated;
-    }
-
-    // --- System Vocab Decks CRUD ---
-    public async getSystemDecks(): Promise<VocabDeck[]> {
-        const decks = await this.deckRepo.findSystemDecks();
-        for (const deck of decks) {
-            const cards = await this.cardRepo.findByDeckId(deck.id);
-            for (const card of cards) {
-                deck.addCard(card);
-            }
-        }
-        return decks;
-    }
-
-    public async createSystemDeck(dto: CreateSystemDeckDTO): Promise<VocabDeck> {
-        const deck = new VocabDeck({
-            id: "",
-            title: dto.title,
-            description: dto.description,
-            isSystem: true,
-            cards: [],
-            createdAt: new Date(),
-        });
-
-        const savedDeck = await this.deckRepo.save(deck);
-
-        if (dto.cards && dto.cards.length > 0) {
-            for (const c of dto.cards) {
-                const card = new VocabCard({
-                    id: "",
-                    deckId: savedDeck.id,
-                    word: c.word,
-                    partOfSpeech: c.partOfSpeech,
-                    definition: c.definition,
-                    exampleSentence: c.exampleSentence,
-                    box: 1,
-                    nextReviewDate: new Date(),
-                    intervalDays: 1,
-                    reviewCount: 0,
-                    createdAt: new Date(),
-                });
-                await this.cardRepo.save(card);
-            }
-        }
-
-        return savedDeck;
-    }
-
-    public async updateSystemDeck(id: string, dto: { title: string; description: string }): Promise<VocabDeck> {
-        const deck = await this.deckRepo.findById(id);
-        if (!deck) {
-            throw new NotFoundError(`Deck with id "${id}" not found`);
-        }
-        deck.updateDetails(dto.title, dto.description);
-        return this.deckRepo.save(deck);
-    }
-
-    public async deleteSystemDeck(id: string): Promise<boolean> {
-        const deck = await this.deckRepo.findById(id);
-        if (!deck) {
-            throw new NotFoundError(`Deck with id "${id}" not found`);
-        }
-        const cards = await this.cardRepo.findByDeckId(id);
-        for (const c of cards) {
-            await this.cardRepo.delete(c.id);
-        }
-        return this.deckRepo.delete(id);
     }
 }

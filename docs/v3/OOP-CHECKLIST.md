@@ -70,7 +70,7 @@ focused test.
 | --- | --- | --- | --- | --- |
 | Domain exception hierarchy | `lib/domain/shared/DomainError.ts` | `abstract class DomainError` | Errors are typed domain objects, not raw strings. | `wraps an infrastructure error in PersistenceError with its cause` |
 | Exception chaining with cause | `lib/domain/shared/DomainError.ts` | `PersistenceError` | The wrapped driver error is preserved as `cause`. | `wraps an infrastructure error in PersistenceError with its cause` |
-| Infrastructure wrapping | `lib/infrastructure/persistence/MongoRepository.ts` | `PersistenceError.wrap` | Mongo driver failures are translated before leaving the repository. | `wraps an infrastructure error in PersistenceError with its cause` |
+| Infrastructure wrapping | `lib/infrastructure/persistence/supabase/SupabaseRepository.ts` | `PersistenceError.wrap` | Supabase/PostgREST failures are translated before leaving the repository. | `wraps an infrastructure error in PersistenceError with its cause` |
 | Opaque HTTP 500 mapping | `lib/http/errors/HttpErrorMapper.ts` | `PERSISTENCE_ERROR` | The controller pipeline returns 500 without leaking the cause or driver text. | `maps PersistenceError to an opaque HTTP 500 response` |
 
 ## Ch.11 Event Handling and the Observer Pattern
@@ -105,7 +105,7 @@ focused test.
 
 | Concept | File | Symbol | Explanation | Test |
 | --- | --- | --- | --- | --- |
-| Repository | `lib/application/ports/repositories/IRepository.ts` | `interface IRepository` | Persistence is hidden behind a generic interface with Mongo and in-memory implementations. | `retrieves tests and questions by test id` |
+| Repository | `lib/application/ports/repositories/IRepository.ts` | `interface IRepository` | Persistence is hidden behind a generic interface with Supabase and in-memory implementations. | `retrieves tests and questions by test id` |
 | Strategy | `lib/domain/scoring/ScoringStrategy.ts` | `interface ScoringStrategy` | Full-length and sectional scoring are interchangeable algorithms. | `returns FullLengthScoringStrategy when mode is full_length` |
 | Factory | `lib/domain/scoring/ScoringStrategyFactory.ts` | `class ScoringStrategyFactory` | The correct strategy is chosen from the test mode. | `returns FullLengthScoringStrategy when mode is full_length` |
 | Template Method | `lib/http/BaseController.ts` | `public async handle` | The base class fixes the request pipeline and subclasses implement `execute`. | - |

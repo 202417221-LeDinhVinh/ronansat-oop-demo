@@ -12,7 +12,6 @@ import {
   Plus,
   Edit2,
   Trash2,
-  Languages,
   Sparkles,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -86,15 +85,6 @@ export default function AdminPage() {
   const [userPage, setUserPage] = useState(1);
   const USERS_PER_PAGE = 10;
 
-  // System Vocab state
-  const [vocabDecks, setVocabDecks] = useState<any[]>([]);
-  const [loadingVocab, setLoadingVocab] = useState(false);
-  const [vocabSearch, setVocabSearch] = useState("");
-  const [vocabModalOpen, setVocabModalOpen] = useState(false);
-  const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
-  const [deckTitle, setDeckTitle] = useState("");
-  const [deckDesc, setDeckDesc] = useState("");
-  const [vocabDeckToDelete, setVocabDeckToDelete] = useState<string | null>(null);
 
   const isAdmin = session?.user?.role === "admin";
 
@@ -104,7 +94,6 @@ export default function AdminPage() {
       fetchMetrics();
       fetchTests();
       fetchUsers();
-      fetchVocabDecks();
     }
   }, [isAdmin]);
 
@@ -165,18 +154,6 @@ export default function AdminPage() {
       console.error("Failed to load users:", err);
     } finally {
       setLoadingUsers(false);
-    }
-  };
-
-  const fetchVocabDecks = async () => {
-    try {
-      setLoadingVocab(true);
-      const res = await api.get("/api/admin/vocab/decks");
-      setVocabDecks(res.data?.decks || []);
-    } catch (err) {
-      console.error("Failed to load system decks:", err);
-    } finally {
-      setLoadingVocab(false);
     }
   };
 
@@ -346,56 +323,6 @@ export default function AdminPage() {
     }
   };
 
-  // -------------------------------------------------------------------------
-  // SYSTEM VOCAB DECK HANDLERS
-  // -------------------------------------------------------------------------
-  const handleOpenVocabModal = (deck?: any) => {
-    if (deck) {
-      setEditingDeckId(deck._id);
-      setDeckTitle(deck.title);
-      setDeckDesc(deck.description || "");
-    } else {
-      setEditingDeckId(null);
-      setDeckTitle("");
-      setDeckDesc("");
-    }
-    setVocabModalOpen(true);
-  };
-
-  const handleSaveVocabDeck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!deckTitle.trim()) return;
-
-    try {
-      if (editingDeckId) {
-        await api.put(`/api/admin/vocab/decks/${editingDeckId}`, {
-          title: deckTitle.trim(),
-          description: deckDesc.trim(),
-        });
-      } else {
-        await api.post("/api/admin/vocab/decks", {
-          title: deckTitle.trim(),
-          description: deckDesc.trim(),
-        });
-      }
-      setVocabModalOpen(false);
-      fetchVocabDecks();
-    } catch (err) {
-      console.error("Failed to save system deck:", err);
-    }
-  };
-
-  const confirmDeleteVocabDeck = async () => {
-    if (!vocabDeckToDelete) return;
-    try {
-      await api.delete(`/api/admin/vocab/decks/${vocabDeckToDelete}`);
-      setVocabDeckToDelete(null);
-      fetchVocabDecks();
-    } catch (err) {
-      console.error("Failed to delete system deck:", err);
-    }
-  };
-
   // Filtered and Paginated Collections
   const filteredTests = useMemo(() => {
     if (!testSearch.trim()) return tests;
@@ -444,16 +371,6 @@ export default function AdminPage() {
 
   const totalUserPages = Math.ceil(filteredUsers.length / USERS_PER_PAGE);
 
-  const filteredVocab = useMemo(() => {
-    if (!vocabSearch.trim()) return vocabDecks;
-    const q = vocabSearch.toLowerCase();
-    return vocabDecks.filter(
-      (v) =>
-        v.title?.toLowerCase().includes(q) ||
-        v.description?.toLowerCase().includes(q)
-    );
-  }, [vocabDecks, vocabSearch]);
-
   // -------------------------------------------------------------------------
   // ACCESS GUARD
   // -------------------------------------------------------------------------
@@ -489,7 +406,7 @@ export default function AdminPage() {
       {/* Page Header */}
       <PageHeader
         title="Admin Management Studio"
-        description="Unified management panel for tests, questions, users, and system vocabulary."
+        description="Unified management panel for tests, questions, and users."
         badge={<Badge variant="brand">Administrator</Badge>}
       />
 
@@ -502,7 +419,6 @@ export default function AdminPage() {
           { key: "tests", label: "Tests Catalog", icon: <BookOpen className="w-4 h-4" /> },
           { key: "questions", label: "Questions Editor", icon: <HelpCircle className="w-4 h-4" /> },
           { key: "users", label: "Users & Roles", icon: <Users className="w-4 h-4" /> },
-          { key: "vocab", label: "System Vocab", icon: <Languages className="w-4 h-4" /> },
         ]}
       />
 
@@ -548,7 +464,7 @@ export default function AdminPage() {
             <p className="text-xs text-ink-muted leading-relaxed max-w-3xl">
               RonanSAT OOP Edition is running with in-memory MongoDB persistence and zero-config demo accounts.
               Question imports are formatted with KaTeX mathematical typography,
-              SPR answer equivalences, and Leitner spaced-repetition vocabulary tracking.
+              SPR answer equivalences.
             </p>
           </div>
         </div>
@@ -871,97 +787,6 @@ export default function AdminPage() {
       )}
 
       {/* -------------------------------------------------------------------
-          TAB 5: SYSTEM VOCAB DECKS
-      -------------------------------------------------------------------- */}
-      {activeTab === "vocab" && (
-        <div className="workbook-panel p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
-            <div>
-              <h3 className="text-base font-bold text-ink-fg font-display">
-                System Vocab Decks ({vocabDecks.length})
-              </h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Manage global vocabulary decks available to all platform students.
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <SearchControl
-                query={vocabSearch}
-                onQueryChange={setVocabSearch}
-                placeholder="Search decks..."
-              />
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleOpenVocabModal()}
-                icon={<Plus className="w-4 h-4" />}
-              >
-                <span>New System Deck</span>
-              </Button>
-            </div>
-          </div>
-
-          {loadingVocab ? (
-            <TableSkeleton rows={3} />
-          ) : filteredVocab.length === 0 ? (
-            <EmptyState
-              icon={<Languages className="w-8 h-8 text-ink-muted" />}
-              title="No system decks found"
-              description="Create a system vocabulary deck or adjust your search filter."
-            />
-          ) : (
-            <div className="relative overflow-x-auto max-h-[560px]">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="sticky top-0 bg-surface-white z-10">Title</TableHead>
-                    <TableHead className="sticky top-0 bg-surface-white z-10">Description</TableHead>
-                    <TableHead className="sticky top-0 bg-surface-white z-10 w-28">Card Count</TableHead>
-                    <TableHead className="sticky top-0 bg-surface-white z-10 w-24 text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredVocab.map((deck) => (
-                    <TableRow key={deck._id} className="hover:bg-canvas/50">
-                      <TableCell className="font-bold text-ink-fg font-display text-sm">
-                        {deck.title}
-                      </TableCell>
-                      <TableCell className="text-xs text-ink-muted max-w-sm leading-relaxed">
-                        {deck.description}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-brand-strong">
-                        {deck.totalCards || 0} cards
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenVocabModal(deck)}
-                            className="p-1.5 rounded text-ink-muted hover:text-ink-fg hover:bg-canvas transition-colors"
-                            title="Edit deck"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setVocabDeckToDelete(deck._id)}
-                            className="p-1.5 rounded text-ink-muted hover:text-[var(--state-danger)] hover:bg-[#fdede8] transition-colors"
-                            title="Delete deck"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* -------------------------------------------------------------------
           MODAL: CREATE / EDIT TEST
       -------------------------------------------------------------------- */}
       <ModalDialog
@@ -1248,55 +1073,6 @@ export default function AdminPage() {
         </form>
       </ModalDialog>
 
-      {/* -------------------------------------------------------------------
-          MODAL: CREATE / EDIT SYSTEM VOCAB DECK
-      -------------------------------------------------------------------- */}
-      <ModalDialog
-        open={vocabModalOpen}
-        onClose={() => setVocabModalOpen(false)}
-        title={editingDeckId ? "Edit System Deck" : "Create System Vocab Deck"}
-        description="Configure titles and descriptions for global vocabulary decks."
-        maxWidthClassName="max-w-md"
-      >
-        <form onSubmit={handleSaveVocabDeck} className="space-y-4 pt-2">
-          <div>
-            <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1.5">
-              Deck Title
-            </label>
-            <input
-              type="text"
-              required
-              value={deckTitle}
-              onChange={(e) => setDeckTitle(e.target.value)}
-              placeholder="e.g. Essential SAT Vocabulary (Core 30)"
-              className="workbook-input w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1.5">
-              Description
-            </label>
-            <textarea
-              rows={3}
-              value={deckDesc}
-              onChange={(e) => setDeckDesc(e.target.value)}
-              placeholder="Brief explanation of the deck scope..."
-              className="workbook-input w-full resize-none"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <Button variant="secondary" size="sm" type="button" onClick={() => setVocabModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit">
-              {editingDeckId ? "Save Changes" : "Create System Deck"}
-            </Button>
-          </div>
-        </form>
-      </ModalDialog>
-
       {/* Delete Test Confirm Dialog */}
       <ConfirmDialog
         open={Boolean(testToDelete)}
@@ -1317,15 +1093,6 @@ export default function AdminPage() {
         onConfirm={confirmDeleteQuestion}
       />
 
-      {/* Delete Vocab Deck Confirm Dialog */}
-      <ConfirmDialog
-        open={Boolean(vocabDeckToDelete)}
-        onOpenChange={(open) => !open && setVocabDeckToDelete(null)}
-        title="Delete System Vocab Deck"
-        description="Are you sure you want to delete this global system deck? All associated flashcards will be permanently removed."
-        confirmLabel="Delete System Deck"
-        onConfirm={confirmDeleteVocabDeck}
-      />
     </div>
   );
 }

@@ -9,7 +9,6 @@ import {
     ValidationError,
 } from "../domain/shared/DomainError";
 import { Role } from "../domain/user/Role";
-import dbConnect from "../mongodb";
 
 export interface RequestContext {
     params?: Promise<Record<string, string | string[]>> | Record<string, string | string[]>;
@@ -43,8 +42,6 @@ export abstract class BaseController<TInput = unknown, TOutput = unknown> {
         context?: RequestContext
     ): Promise<NextResponse> {
         try {
-            await dbConnect();
-
             // 1. Authenticate
             const session = await this.authenticate();
 

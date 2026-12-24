@@ -4,8 +4,6 @@ import {
     IQuestionRepository,
     IAttemptRepository,
     IErrorLogRepository,
-    IVocabDeckRepository,
-    IVocabCardRepository,
     ErrorLogQueryFilters,
 } from "../../../application/ports/repositories";
 import { IRepository } from "../../../application/ports/repositories/IRepository";
@@ -15,7 +13,6 @@ import { Test } from "../../../domain/test";
 import { Question } from "../../../domain/question";
 import { Attempt } from "../../../domain/attempt";
 import { ErrorLogEntry } from "../../../domain/errorlog";
-import { VocabDeck, VocabCard } from "../../../domain/vocab";
 
 let idCounter = 1;
 function nextId(prefix = "id"): string {
@@ -200,50 +197,5 @@ export class InMemoryErrorLogRepository
         return this.all().filter(
             (entry) => entry.userId === userId && entry.status === "open"
         ).length;
-    }
-}
-
-/**
- * Thin subclass: adds the deck visibility queries.
- */
-export class InMemoryVocabDeckRepository
-    extends InMemoryRepository<VocabDeck>
-    implements IVocabDeckRepository
-{
-    protected readonly idPrefix: string = "deck";
-
-    public async findAllAvailable(userId?: string): Promise<VocabDeck[]> {
-        return this.all().filter(
-            (deck) => deck.isSystem || (userId !== undefined && deck.ownerId === userId)
-        );
-    }
-
-    public async findSystemDecks(): Promise<VocabDeck[]> {
-        return this.all().filter((deck) => deck.isSystem);
-    }
-}
-
-/**
- * Thin subclass: adds the deck and due-date card queries.
- */
-export class InMemoryVocabCardRepository
-    extends InMemoryRepository<VocabCard>
-    implements IVocabCardRepository
-{
-    protected readonly idPrefix: string = "card";
-
-    public async findByDeckId(deckId: string): Promise<VocabCard[]> {
-        return this.all().filter((card) => card.deckId === deckId);
-    }
-
-    public async findDueCards(deckIds: string[], now: Date): Promise<VocabCard[]> {
-        const deckIdSet = new Set(deckIds);
-        return this.all().filter(
-            (card) => deckIdSet.has(card.deckId) && card.isDue(now)
-        );
-    }
-
-    public async countDueCards(deckIds: string[], now: Date): Promise<number> {
-        return (await this.findDueCards(deckIds, now)).length;
     }
 }
