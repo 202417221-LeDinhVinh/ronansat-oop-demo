@@ -79,8 +79,20 @@ function main(): void {
     runPsql(
         psql,
         dbUrl,
+        join(ROOT, "database/functions-triggers/long_users_classrooms.sql"),
+        "3/4 apply Long class trigger + class report function",
+    );
+    runPsql(
+        psql,
+        dbUrl,
         join(ROOT, "database/demo/verification-checks.sql"),
         "4/4 verification checks",
+    );
+    runPsql(
+        psql,
+        dbUrl,
+        join(ROOT, "database/demo/long-verification-checks.sql"),
+        "4/4 verification checks (classes and class report)",
     );
     console.log("[build-demo] Demo database built and verified.");
 }
