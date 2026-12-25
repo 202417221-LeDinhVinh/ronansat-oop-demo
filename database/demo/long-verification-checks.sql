@@ -163,6 +163,27 @@ BEGIN
     END LOOP;
 END $$;
 
+-- 10. R3.Q5: người không phải chủ lớp giao đề thì 0 dòng, chủ lớp thì 1 dòng,
+--     giao lại cùng đề thì 0 dòng.
+DO $$
+DECLARE t uuid; n int; step record;
+BEGIN
+    INSERT INTO tests (title, status) VALUES ('chk test', 'draft') RETURNING id INTO t;
+    FOR step IN
+        SELECT v.who, v.expected FROM chk, LATERAL (VALUES
+            (1, chk.student_id, 0), (2, chk.teacher_id, 1), (3, chk.teacher_id, 0)) AS v(ord, who, expected)
+        ORDER BY v.ord
+    LOOP
+        INSERT INTO test_group_assignments (group_id, test_id, due_date, assigned_by_user_id)
+        SELECT tg.id, t, now(), tg.teacher_id
+        FROM teacher_groups tg, chk
+        WHERE tg.id = chk.group_id AND tg.teacher_id = step.who
+        ON CONFLICT (group_id, test_id) DO NOTHING;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        ASSERT n = step.expected, format('assignment added %s rows, expected %s', n, step.expected);
+    END LOOP;
+END $$;
+
 ROLLBACK;
 
-SELECT 'long-verification-checks: ALL 9 CHECKS PASSED' AS result;
+SELECT 'long-verification-checks: ALL 10 CHECKS PASSED' AS result;

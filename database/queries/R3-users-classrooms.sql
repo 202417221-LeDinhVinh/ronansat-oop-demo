@@ -3,14 +3,13 @@
 -- ============================================================================
 -- Quy ước tham số: literal mẫu kèm tên tham số (:user_id…) ngay tại chỗ.
 -- THI HÀNH Ở TẦNG ỨNG DỤNG (schema không biểu diễn được, xem database/README.md):
---   * role của đối tượng thao tác: người giao bài phải là chủ lớp (Q5).
---     Riêng "người tạo lớp phải có role teacher" (Q3) do trigger
---     trg_teacher_groups_role chặn ở tầng DB, xem
+--   * role của đối tượng thao tác. Riêng "người tạo lớp phải có role teacher"
+--     (Q3) do trigger trg_teacher_groups_role chặn ở tầng DB, xem
 --     database/functions-triggers/long_users_classrooms.sql;
 --   * Q4 tự kiểm tra người được ghi danh có role student, nhưng không biết ai
 --     đang gọi; INSERT thẳng vào bảng, không qua Q4, thì vẫn lọt;
 --   * quyền sở hữu lớp: chỉ teacher chủ lớp mới quản lý/giao bài cho lớp
---     của mình (Q6, Q9, Q10 và R4.Q7 tự lọc theo teacher_id, nhưng chặn thao tác
+--     của mình (Q5, Q6, Q9, Q10 và R4.Q7 tự lọc theo teacher_id, nhưng chặn thao tác
 --     trái phép là trách nhiệm của app);
 --   * ghi danh do teacher quản lý (không có join_code trong schema);
 --   * hạn nộp due_date (Q5) chỉ được lưu ở schema - việc chặn nộp muộn
@@ -91,18 +90,23 @@ RETURNING group_id, user_id, joined_at;
 -- Chống trùng cặp (group_id, test_id) bằng UNIQUE
 -- uq_test_group_assignments_group_test: giao lần hai là no-op
 -- (ON CONFLICT DO NOTHING) thay vì nhân đôi hạn nộp.
+-- INSERT ... SELECT từ teacher_groups: người giao không phải chủ lớp thì
+-- SELECT không ra dòng nào, nên thêm 0 dòng (cùng cách với Q9, Q10).
+-- 0 dòng có hai nghĩa: không phải chủ lớp, hoặc đề này đã giao rồi.
 -- Tham số: :group_id          = '66666666-6666-6666-6666-666666666666'
 --          :test_id           = '22222222-2222-2222-2222-222222222222'
 --          :due_date          = '2026-12-31 23:59:59+07'
 --          :assigned_by_user_id = '77777777-7777-7777-7777-777777777777'
 -- ----------------------------------------------------------------------------
 INSERT INTO test_group_assignments (group_id, test_id, due_date, assigned_by_user_id)
-VALUES (
-    '66666666-6666-6666-6666-666666666666'::uuid,  -- :group_id
+SELECT
+    tg.id,
     '22222222-2222-2222-2222-222222222222'::uuid,  -- :test_id
     '2026-12-31 23:59:59+07'::timestamptz,         -- :due_date
-    '77777777-7777-7777-7777-777777777777'::uuid   -- :assigned_by_user_id
-)
+    tg.teacher_id
+FROM teacher_groups tg
+WHERE tg.id = '66666666-6666-6666-6666-666666666666'::uuid          -- :group_id
+  AND tg.teacher_id = '77777777-7777-7777-7777-777777777777'::uuid  -- :assigned_by_user_id
 ON CONFLICT (group_id, test_id) DO NOTHING
 RETURNING id, group_id, test_id, due_date, created_at;
 
