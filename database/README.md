@@ -64,6 +64,8 @@ Hạn nhóm đã đề ra: **22:00 thứ Bảy 26/12**.
 
 ### Ai nói slide nào (đề xuất, chờ cả nhóm chốt)
 
+Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
+
 | Người nói | Slide |
 | --- | --- |
 | Vĩnh | 2–6 bài toán, 9 ERD đề thi, 15–16 ngân hàng câu hỏi, 24 dữ liệu, 27 (hai dòng cuối), 29 demo app |
