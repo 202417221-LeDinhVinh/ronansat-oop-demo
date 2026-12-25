@@ -88,7 +88,7 @@ Ký hiệu: `X → Y` là FD; ghi chú 1NF/2NF/3NF ngắn gọn. Mọi bảng đ
 ### 3.7 `test_group_assignments(id, group_id, test_id, due_date, assigned_by_user_id, created_at)`
 - FD: `id → group_id, test_id, due_date, assigned_by_user_id, created_at`; `(group_id, test_id) → id, due_date, assigned_by_user_id, created_at` (do `UQ(group_id, test_id)`).
 - Candidate keys: `{id}`, `{(group_id, test_id)}` — đều tối tiểu: `due_date` là thuộc tính của quan hệ *assigned* (một cặp lớp–test một hạn nộp), không xác định được từ riêng một phía.
-- 2NF: không partial dependency — cả hai candidate key đều xác định mọi thuộc tính, `due_date` phụ thuộc toàn cặp. 3NF: không có thuộc tính phi khóa nào phụ thuộc qua một khóa khác ngoài candidate key. Đạt 3NF. (Hạn nộp được thi hành/nộp muộn xử lý ở tầng ứng dụng — schema chỉ lưu `due_date`, R4.Q7 đo on-time rate.)
+- 2NF: không partial dependency — cả hai candidate key đều xác định mọi thuộc tính, `due_date` phụ thuộc toàn cặp. 3NF: không có thuộc tính phi khóa nào phụ thuộc qua một khóa khác ngoài candidate key. Đạt 3NF. (Schema chỉ lưu `due_date` và không chặn nộp muộn; R4.Q7 đo tỉ lệ đúng hạn, xem BR13.)
 
 ### 3.8 `test_sections(id, test_id, section_name, module_number, time_limit_minutes, created_at)`
 - FD: `id → test_id, section_name, module_number, time_limit_minutes, created_at`; `(test_id, section_name, module_number) → id, time_limit_minutes, created_at` (do UQ).

@@ -11,9 +11,9 @@
 --   * quyền sở hữu lớp: chỉ teacher chủ lớp mới quản lý/giao bài cho lớp
 --     của mình (Q5, Q6, Q9, Q10 và R4.Q7 tự lọc theo teacher_id, nhưng chặn thao tác
 --     trái phép là trách nhiệm của app);
---   * ghi danh do teacher quản lý (không có join_code trong schema);
---   * hạn nộp due_date (Q5) chỉ được lưu ở schema - việc chặn nộp muộn
---     theo chính sách bài giao là tầng ứng dụng (BR13, R4.Q7 đo on-time).
+--   * ghi danh do teacher quản lý (không có join_code trong schema).
+-- Nộp sau due_date (Q5) không bị chặn (BR13): bài vẫn được nhận và tính điểm,
+-- R4.Q7 chỉ không tính là đúng hạn.
 -- Schema thi hành thay: trùng username/email không phân biệt hoa thường,
 -- PK chống ghi danh/gán role trùng, UQ chống giao trùng cặp (group, test).
 -- ============================================================================

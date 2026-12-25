@@ -11,8 +11,8 @@
 --   * kiểm tra role/quyền (chỉ học sinh được tạo attempt, BR02/BR14);
 --   * vòng đời attempt: nộp đúng một lần, sau nộp không ghi/sửa đáp án
 --     (câu này chỉ có submitted_at/score ở schema, không có CHECK chặn sửa);
---   * hạn nộp theo test_group_assignments.due_date (BR13);
 --   * ẩn đáp án đúng khi đang thi (exam_mode, xem R1.Q3).
+-- Nộp sau test_group_assignments.due_date không bị chặn (BR13), xem R4.Q7.
 -- Ngược lại, BR10/BR11 (lựa chọn thuộc đúng câu; câu thuộc đúng section/test
 -- của attempt) do composite FK của attempt_answers thi hành tại schema:
 -- Q2/Q3 suy ra test_id từ attempt và test_section_id từ test_questions.
