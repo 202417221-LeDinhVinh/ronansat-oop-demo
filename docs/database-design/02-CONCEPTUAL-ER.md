@@ -11,7 +11,31 @@ Vì vậy mô hình dưới đây **không** dùng:
 
 Cách implement các thực thể này thành bảng quan hệ (và quyết định bảng liên kết `test_questions`, composite FK...) nằm ở `03-ER-TO-RELATIONAL-FD.md`, không nằm ở đây.
 
-Sơ đồ máy đọc được: `er/conceptual-er.mmd` chứa (a) mô tả Chen dạng text và (b) một `erDiagram` mermaid để xem nhanh. Lưu ý: mermaid `erDiagram` là **Crow's foot**, không phải Chen; **bản Chen trong markdown này là bản chính**, mermaid chỉ minh hoạ.
+**Bản chính là bốn hình ERD ở mục 0**, cũng là bản dùng trong slide và báo cáo. Phần chữ từ mục 1 giải thích chi tiết từng thực thể và quan hệ.
+
+Sơ đồ máy đọc được: `er/conceptual-er.mmd` chứa (a) mô tả Chen dạng text và (b) một `erDiagram` mermaid để xem nhanh. Lưu ý: mermaid `erDiagram` là **Crow's foot**, không phải Chen, chỉ để minh hoạ.
+
+## 0. Sơ đồ ERD
+
+Hình tổng quan có 15 thực thể, 16 quan hệ và 2 cây kế thừa. Ba hình sau vẽ thêm thuộc tính cho từng phần. Oval nét đứt là thuộc tính suy ra, không lưu trong bảng. File gốc sửa được: [ERD-OTAS.pptx](er/ERD-OTAS.pptx). Bản in: [ERD-OTAS.pdf](er/ERD-OTAS.pdf).
+
+![Conceptual ERD: whole system](er/1-overview.png)
+
+![ERD detail 1: users and classes](er/2-users-classes.png)
+
+![ERD detail 2: tests and question bank](er/3-tests-questions.png)
+
+![ERD detail 3: test attempts and mistake labels](er/4-attempts-labels.png)
+
+Hình và phần chữ khác nhau ở các điểm sau. Khi khác nhau thì theo hình.
+
+| Điểm | Trong hình | Trong phần chữ và mermaid |
+| --- | --- | --- |
+| Vai trò | Ba thực thể con Student, Teacher, Admin (overlapping), không có Role | Có thêm thực thể Role và quan hệ *has-role* |
+| Bộ từ vựng | Không vẽ, vì nằm ngoài 17 bảng SQL | Có VocabDeck, VocabCard, CardReview |
+| Streak | Thuộc tính suy ra của Student, oval nét đứt | Không xuất hiện |
+| Quan hệ chỉ có trong hình | Admin *manage* Test; MCQ *correct* Option (1–1) | Không có dòng riêng |
+| Tên gọi | Class, *assign*, *include*, *choose*, *tag* | Classroom, *assigned*, *has-response*, *chooses*, *labels* |
 
 ## 1. Các thực thể và thuộc tính
 
@@ -124,7 +148,7 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
 
 Đọc sơ đồ: mỗi hình chữ nhật là thực thể; mỗi hình thoi là một tương tác; `position` là oval gắn vào hình thoi *contains*, không gắn vào TestSection hay Question. `deadline` tương tự là thuộc tính của quan hệ *assigned*.
 
-Mermaid: `er/conceptual-er.mmd` chứa bản này dưới dạng `erDiagram` (Crow's foot) để vẽ nhanh bằng công cụ; riêng quan hệ *contains* có kèm thực thể liên kết `TEST_SECTION_QUESTION` với thuộc tính `position` như một association mô tả, kèm chú thích trong file — vì Crow's foot không có chỗ cho thuộc tính quan hệ. **Bản Chen ở trên là bản chính.**
+Mermaid: `er/conceptual-er.mmd` chứa bản này dưới dạng `erDiagram` (Crow's foot) để vẽ nhanh bằng công cụ; riêng quan hệ *contains* có kèm thực thể liên kết `TEST_SECTION_QUESTION` với thuộc tính `position` như một association mô tả, kèm chú thích trong file — vì Crow's foot không có chỗ cho thuộc tính quan hệ. Bản chính là các hình ở mục 0.
 
 ## 6. Những gì cố ý không có trong ER khái niệm
 

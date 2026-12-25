@@ -23,6 +23,7 @@ The PostgreSQL part of this repository is also the Database Lab project (present
 
 - [Full split, open work and speakers](database/README.md#phân-công-nhóm-08) (Vietnamese)
 - [Requirements of the lecturer](docs/database-design/00-TEACHER-REQUIREMENTS.md) (Vietnamese)
+- [ERD drawings](docs/database-design/02-CONCEPTUAL-ER.md) (Chen notation, [PDF](docs/database-design/er/ERD-OTAS.pdf))
 
 ## Features
 
