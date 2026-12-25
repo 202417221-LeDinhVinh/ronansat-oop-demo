@@ -48,11 +48,7 @@ Hạn nhóm đã đề ra: **22:00 thứ Bảy 26/12**.
 6. Ba query: xem lại bài kèm lời giải, tạo nhãn lỗi, lọc câu sai theo nhãn.
 7. Đo index cho streak hoặc bảng xếp hạng.
 
-**Vĩnh:**
-
-1. Thêm R1.Q7–Q14, `vinh_question_bank.sql` và `r1-question-filter-index.sql` vào các bảng trong file này.
-2. Mục "Thi hành ở tầng ứng dụng" bên dưới còn hai dòng cũ: loại câu hỏi đã có trigger chặn, và số BR của error log, từ vựng không còn đúng.
-3. `README.md` ở thư mục gốc chưa nhắc migration `20261222000002_vinh_question_bank.sql`.
+**Vĩnh:** xem [ISSUES-VINH.md](../docs/database-design/ISSUES-VINH.md). Làm trước hai việc: `npm install` lỗi trên máy mới, và tài liệu chuẩn hóa nói khác slide.
 
 **Long:** đã xong các việc được giao. R3.Q4 và R3.Q5 giờ tự kiểm tra role `student` và chủ lớp.
 
