@@ -11,6 +11,7 @@ Thư mục này **chỉ chứa SQL thuần** (PostgreSQL 13+): schema, query, fu
 | `queries/R4-personalization-analytics.sql` | 8 query — streak/leaderboard/analytics (dẫn xuất) |
 | `functions-triggers/long_users_classrooms.sql` | Trigger `trg_teacher_groups_role` (chỉ teacher được làm chủ lớp) và function `get_teacher_class_analytics` (báo cáo lớp) |
 | `benchmarks/r3-classroom-index.sql` | Đo R3.Q1, Q6, Q12 và R4.Q8 khi có và không có index; so sánh hai cách viết R3.Q13 |
+| `demo/long-verification-checks.sql` | 8 kiểm tra cho phần lớp học: trigger, username, đổi hạn nộp, báo cáo lớp, R3.Q13 |
 
 Tổng: **42 query** (R1: 14, R2: 7, R3: 13, R4: 8).
 
@@ -169,6 +170,9 @@ psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/queries/R1-exa
 psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/queries/R2-attempts-scoring.sql
 psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/queries/R3-users-classrooms.sql
 psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/queries/R4-personalization-analytics.sql
+
+# 5. Kiểm tra phần lớp học (cần dữ liệu mẫu; tự ROLLBACK nên không đổi dữ liệu)
+psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/demo/long-verification-checks.sql
 ```
 
 Test nhanh bằng Docker (container tạm, xoá sau khi test):
