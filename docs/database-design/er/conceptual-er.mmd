@@ -3,7 +3,7 @@
 %% Bản CHEN (hình chữ nhật = thực thể, hình thoi = quan hệ, oval = thuộc tính)
 %% là BẢN CHÍNH: xem các hình 1-overview.png ... 4-attempts-labels.png cùng thư mục
 %% và 02-CONCEPTUAL-ER.md. File này chỉ để vẽ nhanh bằng công cụ.
-%%
+%% --
 %% Phần 1: mô tả Chen dạng text
 %%   [User] --has-role(N-N)--> [Role]
 %%   User chuyen biet hoa OVERLAPPING thanh Teacher/Student/Admin theo tap role
@@ -22,7 +22,7 @@
 %%   [AttemptAnswer] --labels(N-1, tối đa một nhãn)--> [MistakeLabel]
 %%   [VocabDeck] --belongs-to(1-N)--> [VocabCard] --reviewed-in(1-N)--> [CardReview]
 %%   Streak: KHÔNG phải thực thể (giá trị suy ra từ TestAttempt - xem BR19).
-%%
+%% --
 %% Phần 2: mermaid erDiagram (Crow's foot) - chỉ thực thể khái niệm + quan hệ.
 %% Thuộc tính quan hệ "position" trên contains được thể hiện qua association
 %% TEST_SECTION_QUESTION bên dưới (Crow's foot không có thuộc tính quan hệ).
