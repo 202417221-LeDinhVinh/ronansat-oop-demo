@@ -16,6 +16,77 @@ Thư mục này **chỉ chứa SQL thuần** (PostgreSQL 13+): schema, query, fu
 
 Tổng: **42 query** (R1: 14, R2: 7, R3: 13, R4: 8).
 
+## Phân công nhóm 08
+
+Cập nhật 25/12/2026 theo những gì đang có trong repo. Bảng này **thay cho** phân công trong bản spec v2.0 và file `GUI-NHOM.md` ngày 24/12. Yêu cầu và cách chấm của cô: [00-TEACHER-REQUIREMENTS.md](../docs/database-design/00-TEACHER-REQUIREMENTS.md).
+
+"Phụ trách" nghĩa là giải thích được phần đó trước cô, sửa được khi cô đổi yêu cầu, và làm nốt việc còn lại của phần đó.
+
+| | Vĩnh | Long | Vĩ |
+| --- | --- | --- | --- |
+| **Phần** | Ngân hàng câu hỏi, đề thi, dữ liệu, ứng dụng | Người dùng, lớp học, báo cáo lớp | Làm bài, chấm điểm, nhãn lỗi, streak, xếp hạng |
+| **Query** | R1.Q1–Q14 | R3.Q1–Q13, R4.Q7, R4.Q8 | R2.Q1–Q7, R4.Q1–Q6 |
+| **Bảng** | `tests`, `test_sections`, `questions`, `test_questions`, `question_options`, `question_correct_options`, `question_spr_accepted_answers` | `profiles`, `roles`, `user_roles`, `teacher_groups`, `group_memberships`, `test_group_assignments` | `test_attempts`, `attempt_answers`, `user_review_reasons`, `attempt_answer_reasons` |
+| **BR** | BR03–BR08 | BR01, BR02, BR13, BR14, BR17 (báo cáo lớp) | BR09–BR12, BR15, BR16, BR17 (xếp hạng, báo cáo cá nhân) |
+| **Function, trigger** | `enforce_question_type_consistency` (4 trigger), `ensure_test_publishable` (1 trigger) | `trg_check_teacher_role` (1 trigger), `get_teacher_class_analytics` | Chưa có |
+| **Đo index** | R1.Q7 | R3.Q1, Q6, Q12, R4.Q8 | Chưa có |
+| **Việc khác** | Script sinh dữ liệu và dựng DB demo, app Next.js và Supabase, chạy demo app | ERD, slide, báo cáo Word, thí nghiệm isolation level | |
+
+Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, trigger và function lớp học, script đo index và file kiểm tra của phần mình.
+
+### Việc còn lại
+
+Hạn nhóm đã đề ra: **22:00 thứ Bảy 26/12**.
+
+**Vĩ** (làm mục 1 trước; nếu không kịp hết thì cần ít nhất một function, trigger hoặc view, và một phép đo index):
+
+1. Sửa R2.Q4: lượt chỉ thi một module đang bị chia cho số câu của cả đề. Cách sửa đã chốt trong [TEAM-DECISIONS.md](../docs/database-design/TEAM-DECISIONS.md): đọc cột `mode` để chỉ tính phần đã thi.
+2. Gói R2.Q4 thành function nộp bài.
+3. Trigger không cho sửa đáp án sau khi nộp. Tạo trigger sau khi nạp dữ liệu, và vẫn cho R4.Q5 thêm dòng trống cho câu bỏ qua.
+4. Query đổi đáp án khi đang thi: R2.Q2 và R2.Q3 chỉ thêm mới, nên trả lời lại cùng một câu thì lỗi trùng.
+5. View bảng xếp hạng từ R4.Q3.
+6. Ba query: xem lại bài kèm lời giải, tạo nhãn lỗi, lọc câu sai theo nhãn.
+7. Đo index cho streak hoặc bảng xếp hạng.
+
+**Vĩnh:**
+
+1. Thêm R1.Q7–Q14, `vinh_question_bank.sql` và `r1-question-filter-index.sql` vào các bảng trong file này.
+2. Mục "Thi hành ở tầng ứng dụng" bên dưới còn hai dòng cũ: loại câu hỏi đã có trigger chặn, và số BR của error log, từ vựng không còn đúng.
+3. `README.md` ở thư mục gốc chưa nhắc migration `20261222000002_vinh_question_bank.sql`.
+
+**Long:**
+
+1. R3.Q5 chưa kiểm tra người giao đề là giáo viên chủ lớp.
+2. R3.Q4 chưa kiểm tra người được ghi danh có role `student`.
+
+**Cả nhóm:**
+
+- Chốt ai nói slide nào (bảng dưới).
+- Chạy thử demo từ đầu đến cuối và in một bản đen trắng.
+- `supabase/migrations` chưa có trigger và function lớp học. Demo phần lớp học bằng `psql` trên DB local thì không cần. Muốn demo trên Supabase thì phải thêm.
+
+### Ai nói slide nào (đề xuất, chờ cả nhóm chốt)
+
+| Người nói | Slide |
+| --- | --- |
+| Vĩnh | 2–6 bài toán, 9 ERD đề thi, 15–16 ngân hàng câu hỏi, 24 dữ liệu, 27 (hai dòng cuối), 29 demo app |
+| Vĩ | 10 ERD lượt thi, 11–14 từ ERD sang bảng, 17 chấm điểm, 22 streak |
+| Long | 7–8 ERD, 18–21 lớp học và báo cáo lớp, 26–28 index và isolation level |
+| Cả nhóm | 1 mở đầu, 23 đổi yêu cầu, 25 kiểm tra đúng sai, 30 tổng kết |
+
+### Khác gì so với bản phân công cũ
+
+| Bản cũ | Thực tế |
+| --- | --- |
+| R1 là người dùng, R2 là ngân hàng câu hỏi, R3 là thi và chấm điểm | Theo repo: R1 ngân hàng câu hỏi, R2 thi và chấm điểm, R3 người dùng, R4 cá nhân hóa và thống kê |
+| 21 BR (BR01–BR21) | 17 BR (BR01–BR17), đã đánh số lại |
+| Trigger tự chấm điểm và trigger cập nhật streak | Không có. Chấm điểm bằng R2.Q4, streak tính bằng R4.Q1 |
+| Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng. Chưa có view, xếp hạng bằng R4.Q3 và R4.Q4 |
+| Vĩnh viết toàn bộ trigger và function | Mỗi người có file riêng trong `functions-triggers/` |
+| Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Vĩ nói cả ánh xạ ER và chuẩn hóa. Long nói phần lớp học, báo cáo lớp và đo index |
+
+File `docs/v3/TEAM-SPLIT-5-MEMBERS.md` là phân công của môn OOP, không áp dụng cho Database Lab.
+
 ## Quyết định thiết kế cốt lõi
 
 - **17 bảng vật lý:** `profiles, roles, user_roles, teacher_groups,
