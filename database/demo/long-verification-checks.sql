@@ -143,6 +143,26 @@ BEGIN
     ASSERT n = 0, format('two ways of writing R3.Q13 differ in %s rows', n);
 END $$;
 
+-- 9. R3.Q4: người không có role student thì ghi danh 0 dòng, có role thì 1 dòng,
+--    ghi danh lại thì 0 dòng.
+DO $$
+DECLARE u uuid; n int; expected int;
+BEGIN
+    INSERT INTO profiles (username, display_name, password_hash)
+    VALUES ('chk_enrol_user', 'Check', 'x') RETURNING id INTO u;
+    FOREACH expected IN ARRAY ARRAY[0, 1, 0] LOOP
+        INSERT INTO group_memberships (group_id, user_id)
+        SELECT chk.group_id, ur.user_id
+        FROM chk, user_roles ur JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u AND r.name = 'student'
+        ON CONFLICT (group_id, user_id) DO NOTHING;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        ASSERT n = expected, format('enrolment added %s rows, expected %s', n, expected);
+        INSERT INTO user_roles (user_id, role_id)
+        SELECT u, id FROM roles WHERE name = 'student' ON CONFLICT DO NOTHING;
+    END LOOP;
+END $$;
+
 ROLLBACK;
 
-SELECT 'long-verification-checks: ALL 8 CHECKS PASSED' AS result;
+SELECT 'long-verification-checks: ALL 9 CHECKS PASSED' AS result;

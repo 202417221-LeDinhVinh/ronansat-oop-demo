@@ -3,10 +3,12 @@
 -- ============================================================================
 -- Quy ước tham số: literal mẫu kèm tên tham số (:user_id…) ngay tại chỗ.
 -- THI HÀNH Ở TẦNG ỨNG DỤNG (schema không biểu diễn được, xem database/README.md):
---   * role của đối tượng thao tác: người ghi danh phải có role student (Q4),
---     người giao bài phải là chủ lớp (Q5). Riêng "người tạo lớp phải có role
---     teacher" (Q3) do trigger trg_teacher_groups_role chặn ở tầng DB, xem
+--   * role của đối tượng thao tác: người giao bài phải là chủ lớp (Q5).
+--     Riêng "người tạo lớp phải có role teacher" (Q3) do trigger
+--     trg_teacher_groups_role chặn ở tầng DB, xem
 --     database/functions-triggers/long_users_classrooms.sql;
+--   * Q4 tự kiểm tra người được ghi danh có role student, nhưng không biết ai
+--     đang gọi; INSERT thẳng vào bảng, không qua Q4, thì vẫn lọt;
 --   * quyền sở hữu lớp: chỉ teacher chủ lớp mới quản lý/giao bài cho lớp
 --     của mình (Q6, Q9, Q10 và R4.Q7 tự lọc theo teacher_id, nhưng chặn thao tác
 --     trái phép là trách nhiệm của app);
@@ -68,14 +70,19 @@ RETURNING id, teacher_id, name, created_at;
 -- R3.Q4 | BR-USER-04 | Ghi danh học sinh vào lớp.
 -- Chống ghi danh trùng bằng PK (group_id, user_id): ghi danh lại là no-op
 -- nhờ ON CONFLICT DO NOTHING.
+-- INSERT ... SELECT thay cho VALUES: user không có role student thì SELECT
+-- không ra dòng nào, nên thêm 0 dòng. Người vừa dạy vừa học vẫn ghi danh được.
 -- Tham số: :group_id = '66666666-6666-6666-6666-666666666666'
 --          :user_id  = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
 -- ----------------------------------------------------------------------------
 INSERT INTO group_memberships (group_id, user_id)
-VALUES (
+SELECT
     '66666666-6666-6666-6666-666666666666'::uuid,  -- :group_id
-    'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'::uuid   -- :user_id (học sinh)
-)
+    ur.user_id
+FROM user_roles ur
+JOIN roles r ON r.id = ur.role_id
+WHERE ur.user_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'::uuid  -- :user_id (học sinh)
+  AND r.name = 'student'
 ON CONFLICT (group_id, user_id) DO NOTHING
 RETURNING group_id, user_id, joined_at;
 

@@ -26,7 +26,10 @@ Câu ghi danh của phiên B (R3.Q4):
 
 ```sql
 INSERT INTO group_memberships (group_id, user_id)
-VALUES ('66666666-6666-6666-6666-666666666666', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')
+SELECT '66666666-6666-6666-6666-666666666666', ur.user_id
+FROM user_roles ur
+JOIN roles r ON r.id = ur.role_id
+WHERE ur.user_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' AND r.name = 'student'
 ON CONFLICT (group_id, user_id) DO NOTHING;
 ```
 

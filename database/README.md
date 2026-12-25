@@ -11,7 +11,7 @@ Thư mục này **chỉ chứa SQL thuần** (PostgreSQL 13+): schema, query, fu
 | `queries/R4-personalization-analytics.sql` | 8 query — streak/leaderboard/analytics (dẫn xuất) |
 | `functions-triggers/long_users_classrooms.sql` | Trigger `trg_teacher_groups_role` (chỉ teacher được làm chủ lớp) và function `get_teacher_class_analytics` (báo cáo lớp) |
 | `benchmarks/r3-classroom-index.sql` | Đo R3.Q1, Q6, Q12 và R4.Q8 khi có và không có index; so sánh hai cách viết R3.Q13. Kết quả: [BENCHMARKS-LONG.md](../docs/database-design/BENCHMARKS-LONG.md) |
-| `demo/long-verification-checks.sql` | 8 kiểm tra cho phần lớp học: trigger, username, đổi hạn nộp, báo cáo lớp, R3.Q13 |
+| `demo/long-verification-checks.sql` | 9 kiểm tra cho phần lớp học: trigger, username, ghi danh, đổi hạn nộp, báo cáo lớp, R3.Q13 |
 | `demo/long-isolation-levels.md` | Thí nghiệm hai phiên cùng chạy: Read Committed, Repeatable Read, đăng ký trùng username |
 
 Tổng: **42 query** (R1: 14, R2: 7, R3: 13, R4: 8).
@@ -57,7 +57,6 @@ Hạn nhóm đã đề ra: **22:00 thứ Bảy 26/12**.
 **Long:**
 
 1. R3.Q5 chưa kiểm tra người giao đề là giáo viên chủ lớp.
-2. R3.Q4 chưa kiểm tra người được ghi danh có role `student`.
 
 **Cả nhóm:**
 
@@ -139,7 +138,7 @@ File `docs/v3/TEAM-SPLIT-5-MEMBERS.md` là phân công của môn OOP, không á
 | R3 | Q1 | BR-USER-01 | Đăng ký profile (chặn trùng username không phân biệt hoa thường) |
 | R3 | Q2 | BR-USER-02 | Gán role |
 | R3 | Q3 | BR-USER-03 | Giáo viên tạo classroom |
-| R3 | Q4 | BR-USER-04 | Ghi danh học sinh (chống trùng bằng PK) |
+| R3 | Q4 | BR-USER-04 | Ghi danh học sinh (chống trùng bằng PK; không có role student thì thêm 0 dòng) |
 | R3 | Q5 | BR-USER-05 | Giao test cho lớp với due_date (chống trùng cặp) |
 | R3 | Q6 | BR-USER-06 | Danh sách lớp của giáo viên kèm sĩ số |
 | R3 | Q7 | BR-USER-07 | Kiểm tra học sinh có thuộc lớp không |
@@ -214,7 +213,7 @@ Cả hai nằm trong `functions-triggers/long_users_classrooms.sql`, chạy lạ
 
 Các ràng buộc sau **không** có trong DDL và phải do tầng ứng dụng (hoặc quy ước truy vấn đã ghi ở header R2/R3) bảo đảm — xem thêm chú thích trong header `queries/R2-attempts-scoring.sql` và `queries/R3-users-classrooms.sql`:
 
-- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (ghi danh ⇒ student, thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không (riêng luật tạo lớp ⇒ teacher đã được chặn ở tầng DB bằng trigger `trg_teacher_groups_role`, xem mục trên). Sai **loại** câu hỏi (MCQ mang text_answer, SPR mang option, options cho SPR...) thì ngược lại đã chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`.
+- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không (riêng luật tạo lớp ⇒ teacher đã được chặn ở tầng DB bằng trigger `trg_teacher_groups_role`, xem mục trên; R3.Q4 tự kiểm tra người được ghi danh có role `student`, nhưng INSERT thẳng vào bảng thì không bị chặn). Sai **loại** câu hỏi (MCQ mang text_answer, SPR mang option, options cho SPR...) thì ngược lại đã chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`.
 - **Hạn nộp (deadline, BR13):** `test_group_assignments.due_date` chỉ là cột lưu hạn; không có CHECK/trigger chặn nộp sau hạn. Chính sách nộp muộn là của ứng dụng; R4.Q7 chỉ *đo* tỉ lệ đúng hạn.
 - **Vòng đời attempt (BR09):** nộp đúng một lần, sau nộp không ghi/sửa `attempt_answers` — schema không có CHECK nào chặn UPDATE sau `submitted_at`.
 - **Ẩn đáp án khi đang thi** (`exam_mode`, R1.Q3): CASE trong truy vấn, không phải ràng buộc schema.
