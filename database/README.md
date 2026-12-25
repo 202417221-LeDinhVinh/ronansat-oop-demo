@@ -12,6 +12,7 @@ Thư mục này **chỉ chứa SQL thuần** (PostgreSQL 13+): schema, query, fu
 | `functions-triggers/long_users_classrooms.sql` | Trigger `trg_teacher_groups_role` (chỉ teacher được làm chủ lớp) và function `get_teacher_class_analytics` (báo cáo lớp) |
 | `benchmarks/r3-classroom-index.sql` | Đo R3.Q1, Q6, Q12 và R4.Q8 khi có và không có index; so sánh hai cách viết R3.Q13 |
 | `demo/long-verification-checks.sql` | 8 kiểm tra cho phần lớp học: trigger, username, đổi hạn nộp, báo cáo lớp, R3.Q13 |
+| `demo/long-isolation-levels.md` | Thí nghiệm hai phiên cùng chạy: Read Committed, Repeatable Read, đăng ký trùng username |
 
 Tổng: **42 query** (R1: 14, R2: 7, R3: 13, R4: 8).
 
