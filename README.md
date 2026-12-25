@@ -10,6 +10,20 @@ This is **v3**. v2 rewrote the v1 MVP around a layered, dependency-inverted obje
 architecture; v3 maps that code to every topic of the IT3100E OOP syllabus and restyles the UI
 after the current RonanSAT platform. See [Version history](#version-history) below.
 
+## Database Lab: group 08
+
+The PostgreSQL part of this repository is also the Database Lab project (presentation on
+28 December 2026).
+
+| Member | Responsible for | Queries |
+| --- | --- | --- |
+| Vĩnh | Question bank and tests, data scripts, application | R1.Q1-Q14 |
+| Long | Users and classes, class report, ERD, slides and report | R3.Q1-Q13, R4.Q7, R4.Q8 |
+| Vĩ | Attempts and scoring, mistake labels, streaks, rankings | R2.Q1-Q7, R4.Q1-Q6 |
+
+- [Full split, open work and speakers](database/README.md#phân-công-nhóm-08) (Vietnamese)
+- [Requirements of the lecturer](docs/database-design/00-TEACHER-REQUIREMENTS.md) (Vietnamese)
+
 ## Features
 
 | Area | Route | What it does |
