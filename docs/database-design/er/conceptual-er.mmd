@@ -17,7 +17,8 @@
 %%   [User] --takes(1-N)--> [TestAttempt] --on--> [Test]
 %%   [TestAttempt] --has-response(1-N)--> [AttemptAnswer] --for--> [Question]
 %%   [AttemptAnswer] --chooses(N-1, chỉ MCQ)--> [Option]
-%%   [AttemptAnswer] --labels(1-N)--> [MistakeLabel]
+%%   [User:Student] --defines(1-N)--> [MistakeLabel]
+%%   [AttemptAnswer] --labels(N-1, tối đa một nhãn)--> [MistakeLabel]
 %%   [VocabDeck] --belongs-to(1-N)--> [VocabCard] --reviewed-in(1-N)--> [CardReview]
 %%   Streak: KHÔNG phải thực thể (giá trị suy ra từ TestAttempt - xem BR19).
 %%
@@ -43,7 +44,8 @@ erDiagram
     TestAttempt ||--o{ AttemptAnswer : has_response
     Question ||--o{ AttemptAnswer : for
     Option ||--o{ AttemptAnswer : chooses
-    AttemptAnswer ||--o{ MistakeLabel : labels
+    User ||--o{ MistakeLabel : defines
+    MistakeLabel |o--o{ AttemptAnswer : labels
     VocabDeck ||--o{ VocabCard : belongs_to
     VocabCard ||--o{ CardReview : reviewed_in
     User ||--o{ VocabDeck : owns

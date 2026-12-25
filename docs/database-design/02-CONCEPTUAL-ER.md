@@ -51,7 +51,8 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
 | *has-response* | TestAttempt (1) — **một–nhiều** — AttemptAnswer | Mỗi attempt gồm nhiều câu trả lời (gom theo đúng các Question của đề, quan hệ *contains*). |
 | *for* | AttemptAnswer (1) — **nhiều–một** — Question | Mỗi response trả lời đúng một Question. |
 | *chooses* | AttemptAnswer (1) — **nhiều–một** — Option | Response MCQ chọn đúng một Option **của chính Question đó** (thi hành bằng composite FK ở tầng vật lý — hệ quả của BR10/BR11, không là BR riêng). Response SPR không có đầu này; giá trị nhập là thuộc tính của AttemptAnswer. |
-| *labels* | AttemptAnswer (1) — **một–nhiều** — MistakeLabel | Nhãn lỗi gắn cho câu sai/bỏ trống trong một attempt đã nộp (BR17 chặn gắn cho câu đúng). |
+| *defines* | User (Student) (1) — **một–nhiều** — MistakeLabel | Học sinh tự đặt nhãn lỗi của mình. |
+| *labels* | AttemptAnswer — **nhiều–một** — MistakeLabel (1) | Mỗi câu trả lời mang tối đa một nhãn, một nhãn dùng được cho nhiều câu. Chỉ gắn cho câu sai/bỏ trống trong một attempt đã nộp (BR15). |
 | *belongs-to* (vocab) | VocabDeck (1) — **một–nhiều** — VocabCard | Mỗi thẻ thuộc đúng một bộ từ. |
 | *reviewed-in* | VocabCard (1) — **một–nhiều** — CardReview | Mỗi lượt ôn của một thẻ là một CardReview; lịch ôn tiếp theo suy ra từ lịch sử review. |
 | *owned-by / created* | User (1) — **một–nhiều** — VocabDeck | Deck cá nhân thuộc một user sở hữu (deck hệ thống thuộc Admin/quản trị). Nếu không mô hình hoá quyền sở hữu ở mức khái niệm, quan hệ này có thể bỏ qua mà không đổi tương tác lõi. |
@@ -116,7 +117,7 @@ Quan hệ viết dưới dạng hình thoi Chen: **Thực thể_A —⟨quan h�
    (AttemptAnswer)──◇for◇──────┘   MCQ       │
       │  ╲ chooses (N–1)                   SPR └───◇has-accepted-answer◇───(AcceptedAnswer)
       │   ╲__________________ (Option)
-      │ labels (1–N)
+      │ labels (N–1)
       ▼
    (MistakeLabel)
 ```
