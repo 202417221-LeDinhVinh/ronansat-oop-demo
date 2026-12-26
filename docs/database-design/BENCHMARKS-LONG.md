@@ -19,17 +19,18 @@ psql -v ON_ERROR_STOP=1 -f database/benchmarks/r3-classroom-index.sql
 | R3.Q12: các lớp của một học sinh, index `user_id` | 62.841 | 6.38 | 0.12 | 0.10 | 0.10 |
 | R3.Q6: các lớp của một giáo viên, index `teacher_id` | 3.894 | 0.61 | 0.38 | 0.43 | 0.36 |
 
-Hai phép so sánh khác:
+Các phép so sánh khác:
 
 | So sánh | Kết quả |
 | --- | --- |
 | R4.Q8 dùng B-tree có sẵn của `UNIQUE (attempt_id, question_id)` | 9.8 ms, ngang với index mới tạo |
+| Báo cáo lớp có và không có index `(attempt_id, is_correct)` của Vĩ, trung bình 300 lớp | 1.63 ms / 2.49 ms (đo ngày 27/12) |
 | R3.Q1 với index đặt trên `username` thay vì `LOWER(username)` | 5.71 ms, không được dùng |
 | R3.Q13 viết bằng `NOT EXISTS` / bằng `LEFT JOIN ... IS NULL` | 0.16 ms / 0.23 ms, cùng kết quả |
 
 ## Quyết định
 
-1. **R4.Q8: không thêm index.** Ràng buộc `UNIQUE (attempt_id, question_id)` đã tạo sẵn một B-tree bắt đầu bằng `attempt_id`. Số trang phải đọc giảm từ 25.939 xuống 658. Thêm một index nữa chỉ tốn khoảng 10 MB.
+1. **R4.Q8: không thêm index riêng trên `attempt_id`.** Ràng buộc `UNIQUE (attempt_id, question_id)` đã tạo sẵn một B-tree bắt đầu bằng `attempt_id`. Số trang phải đọc giảm từ 25.939 xuống 658. Thêm một index như vậy chỉ tốn khoảng 10 MB. Index `(attempt_id, is_correct)` trong `vi_attempts_scoring.sql` thì khác: nó giúp chỉ đọc các câu sai, nên báo cáo lớp nhanh hơn khoảng 1,5 lần. Index này chiếm 11 MB.
 2. **Username: giữ unique index trên `LOWER(username)`.** Query phải viết đúng biểu thức của index. Hash nhanh hơn một chút, nhưng chỉ B-tree hỗ trợ `UNIQUE`, mà BR01 cần `UNIQUE`.
 3. **Lớp của học sinh: giữ index `user_id`.** Khóa chính `(group_id, user_id)` bắt đầu bằng `group_id` nên gần như không giúp tìm theo `user_id`.
 4. **Lớp của giáo viên: lợi ít** vì bảng nhỏ. Vẫn giữ, vì bảng lớp hiếm khi ghi nên index gần như không tốn thêm gì.

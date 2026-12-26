@@ -155,8 +155,11 @@ CALL pg_temp.do_bench('1. Not submitted, way 2 (R3.Q13)', 'LEFT JOIN ... IS NULL
 -- ----------------------------------------------------------------------------
 -- 2. Ba kỹ năng sai nhiều nhất của lớp (bảng attempt_answers)
 -- Dòng "UNIQUE" là index repo đang có, sinh ra từ UNIQUE (attempt_id, question_id).
+-- Bỏ index của vi_attempts_scoring.sql trước, nếu không thì dòng "Baseline"
+-- vẫn còn một index bắt đầu bằng attempt_id. Dòng cuối của mục này đo lại nó.
 -- ----------------------------------------------------------------------------
 \echo '[2/5] weakest skills'
+DROP INDEX IF EXISTS idx_attempt_answers_attempt_correct;
 CALL pg_temp.do_bench('2. Weakest skills (R4.Q8)', 'UNIQUE (attempt_id, question_id)');
 
 ALTER TABLE attempt_answers DROP CONSTRAINT uq_attempt_answers_attempt_question;
@@ -172,6 +175,11 @@ DROP INDEX bm_x;
 
 CREATE INDEX bm_x ON attempt_answers USING gist (attempt_id);
 CALL pg_temp.do_bench('2. Weakest skills (R4.Q8)', 'GiST attempt_id');
+DROP INDEX bm_x;
+
+-- Thêm is_correct vào index: chỉ phải đọc dòng của các câu sai.
+CREATE INDEX bm_x ON attempt_answers (attempt_id, is_correct);
+CALL pg_temp.do_bench('2. Weakest skills (R4.Q8)', 'B-tree (attempt_id, is_correct)');
 DROP INDEX bm_x;
 
 -- ============================================================================
