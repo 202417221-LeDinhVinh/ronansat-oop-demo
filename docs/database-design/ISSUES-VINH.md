@@ -1,11 +1,12 @@
 # Vấn đề cần Vĩnh xem
 
-Cập nhật 25/12/2026, kiểm tra trên commit `1bfb42c`. File này thay cho `GUI-VINH.md` ngày 24/12.
+Cập nhật 27/12/2026. Mục 0 và mục 9 là mới, sau khi chạy thử ba commit của Vĩ (`c42db4f`, `26d7caf`, `ae49be7`). Các mục khác kiểm tra ngày 25/12 trên commit `1bfb42c`. File này thay cho `GUI-VINH.md` ngày 24/12.
 
 Long chạy thử trên PostgreSQL 18 với bộ dữ liệu nhỏ (`--users 20 --attempts-per-user 3 --seed 42`). Phần npm chạy thử trên Node 22.11, npm 10.9, ở chế độ không cài thật.
 
 | # | Việc | Khi nào |
 | --- | --- | --- |
+| **0** | **Không nạp trigger khóa bài của Vĩ vào Supabase** | **Ngay bây giờ** |
 | 1 | Đồng bộ lại repo trước khi làm tiếp | Trước khi commit |
 | 2 | `npm install` lỗi trên máy mới, Vercel báo đỏ | Trước 28/12 |
 | 3 | Tài liệu chuẩn hóa nói khác slide | Trước 28/12 |
@@ -14,10 +15,30 @@ Long chạy thử trên PostgreSQL 18 với bộ dữ liệu nhỏ (`--users 20 
 | 6 | Đề có câu thiếu đáp án vẫn đăng được | Nếu kịp |
 | 7 | Tài liệu còn nói về MongoDB và môn OOP | Nếu kịp |
 | 8 | Trigger và function lớp học chưa có trên Supabase | Chỉ khi demo phần lớp trên Supabase |
+| 9 | Hai script chưa theo kịp phần của Vĩ | Nếu kịp |
 
-**Đừng đổi trước 28/12:** script sinh dữ liệu và seed 42. Lý do ở [cuối file](#đừng-đổi-dữ-liệu-trước-2812).
+**Đừng đổi trước 28/12:** dữ liệu sinh ra và seed 42. Lý do ở [cuối file](#đừng-đổi-dữ-liệu-trước-2812).
 
 ## Trước buổi báo cáo
+
+### 0. Không nạp trigger khóa bài của Vĩ vào Supabase
+
+`database/functions-triggers/vi_attempts_scoring.sql` có trigger chặn mọi thay đổi trên đáp án của lượt đã nộp. App lại ghi theo thứ tự ngược: `save()` trong `SupabaseAttemptRepository.ts` (dòng 316) ghi `submitted_at` và điểm trước, sau đó mới xóa và thêm đáp án.
+
+Long mô phỏng đúng thứ tự đó bằng SQL trên bộ nhỏ:
+
+| | Sau khi nộp |
+| --- | --- |
+| Không có trigger | Điểm 1070, 98 đáp án |
+| Có trigger | Điểm 1070, **0 đáp án**, lệnh thêm đáp án báo lỗi |
+
+Ba migration trong `supabase/migrations` chưa có trigger này, nên app dựng từ ba file đó không bị ảnh hưởng. Nếu ai đó đã nạp file của Vĩ vào Supabase thì gỡ trigger trước buổi demo:
+
+```sql
+DROP TRIGGER IF EXISTS trg_lock_submitted_attempt_answers ON attempt_answers;
+```
+
+**Muốn dùng trigger với app (nếu kịp):** đổi thứ tự trong `save()`. Ghi lượt thi với `submitted_at` và điểm để trống, thay đáp án, rồi mới cập nhật `submitted_at` và điểm. Thứ tự này đã thử bằng SQL và chạy được khi có trigger. Chưa thử trong app.
 
 ### 1. Đồng bộ lại repo
 
@@ -78,9 +99,9 @@ Trong cùng file:
 | --- | --- |
 | `README.md` dòng 47–49 | Bảo chạy hai migration, trong khi thư mục có ba. Đã thử: database mới chỉ cần file `20261222000000_otas_schema.sql` là khớp `schema.sql`. Nên ghi rõ hai file sau chỉ dành cho database cũ |
 | `database/README.md` dòng 7 | Ghi "17 bảng, 3NF". Sửa cùng với mục 3 |
-| `database/README.md` dòng 121–126 | Bảng query mới có R1.Q1–Q6, thiếu Q7–Q14 |
-| `database/README.md` dòng 216 | Ghi loại câu hỏi do ứng dụng kiểm tra. Nay đã có trigger |
-| `database/README.md` dòng 217 | Ghi BR15, BR16 là error log và BR18 là từ vựng. Danh sách mới chỉ có BR01–BR17, và app không còn dùng Mongo |
+| `database/README.md` dòng 119–124 | Bảng query mới có R1.Q1–Q6, thiếu Q7–Q14 |
+| `database/README.md` dòng 234 | Ghi loại câu hỏi do ứng dụng kiểm tra. Nay đã có trigger |
+| `database/README.md` dòng 235 | Ghi BR15, BR16 là error log và BR18 là từ vựng. Danh sách mới chỉ có BR01–BR17, và app không còn dùng Mongo |
 
 Bảng file ở đầu `database/README.md` cũng thiếu `vinh_question_bank.sql` và `r1-question-filter-index.sql`.
 
@@ -129,9 +150,27 @@ Nếu không sửa code thì sửa câu chữ của BR07 thành "không quá m�
 
 `supabase/migrations` chưa có `trg_teacher_groups_role` và `get_teacher_class_analytics`. Nhóm định demo phần lớp học bằng `psql` trên database local, nên không bắt buộc. Nếu muốn chạy trên Supabase thì chép `database/functions-triggers/long_users_classrooms.sql` thành một migration mới.
 
+### 9. Hai script chưa theo kịp phần của Vĩ
+
+**`scripts/generate-large-dataset.ts` không ghi `mode`.** Mọi lượt đều nhận giá trị mặc định `full_length`, kể cả 3.263 lượt chỉ thi một module ở bộ lớn. R2.Q4 bản mới đọc `mode`, nên vẫn chấm sai các lượt đó.
+
+Cách sửa đã thử trên một bản sao: thêm ba cột sau vào cả ba chỗ `tables.test_attempts.push`, không gọi thêm `rand()`.
+
+```ts
+mode: sectional ? "sectional" : "full_length",
+sectional_section_name: sectionalSection,
+sectional_module_number: sectionalModule, // gán bằng moduleNumber khi sectional
+```
+
+Hai lượt mẫu ở dòng 417 và 427 ghi `"full_length"`, `null`, `null`. Kết quả trên bộ nhỏ: phần dữ liệu còn lại giống hệt bản cũ, cả hai file kiểm tra đều đạt. Trên bộ lớn, Long điền `mode` bằng SQL rồi chấm lại thì cả 16.087 lượt đều khớp điểm đã lưu.
+
+Nếu sửa trước buổi báo cáo thì báo Long, vì slide 17, 25, 30 và báo cáo mục 4.3, 5.3 đang ghi hạn chế này.
+
+**`scripts/build-demo-database.ts` chưa nạp `vi_attempts_scoring.sql`.** Database dựng bằng script này chỉ có 6 trigger, trong khi slide ghi 8. Thêm một lệnh `runPsql` ngay sau file của Long, tức là sau khi nạp dữ liệu. Đã thử nạp theo thứ tự đó: `verification-checks.sql` và `long-verification-checks.sql` vẫn đạt.
+
 ## Đừng đổi dữ liệu trước 28/12
 
-Slide và báo cáo dẫn số liệu lấy từ script sinh dữ liệu hiện tại với seed 42. Đổi script thì các số này sai theo:
+Slide và báo cáo dẫn số liệu lấy từ script sinh dữ liệu hiện tại với seed 42. Thêm ba cột ở mục 9 thì các số này không đổi. Đổi phần khác của script thì chúng sai theo:
 
 - bộ lớn có 1.452.859 câu trả lời và 3.894 lớp;
 - lớp `Local Class 1` có 9 học sinh, 3 bạn chưa nộp, tỉ lệ đúng hạn 0,1111;
