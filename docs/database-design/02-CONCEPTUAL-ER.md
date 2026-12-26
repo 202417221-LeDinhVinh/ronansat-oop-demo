@@ -4,10 +4,11 @@ Tài liệu này trình bày **mô hình ER khái niệm theo Chen**: **hình ch
 
 Vì vậy mô hình dưới đây **không** dùng:
 
-- tên bảng vật lý,
 - cột khoá ngoại (FK),
-- surrogate key,
+- surrogate key cho bảng liên kết,
 - bảng tách 1-1 vì lý do hiệu năng.
+
+Từ ngày 26/12/2026, các hình ERD **ghi tên bảng của `schema.sql`** để dễ đối chiếu với query. Chỉ tên gọi thay đổi: thực thể, quan hệ và bội số giữ nguyên. Bảng đổi tên nằm ở mục 0.
 
 Cách implement các thực thể này thành bảng quan hệ (và quyết định bảng liên kết `test_questions`, composite FK...) nằm ở `03-ER-TO-RELATIONAL-FD.md`, không nằm ở đây.
 
@@ -34,8 +35,24 @@ Hình và phần chữ khác nhau ở các điểm sau. Khi khác nhau thì theo
 | Vai trò | Ba thực thể con Student, Teacher, Admin (overlapping), không có Role | Có thêm thực thể Role và quan hệ *has-role* |
 | Bộ từ vựng | Không vẽ, vì nằm ngoài 17 bảng SQL | Có VocabDeck, VocabCard, CardReview |
 | Streak | Thuộc tính suy ra của Student, oval nét đứt | Không xuất hiện |
-| Quan hệ chỉ có trong hình | Admin *manage* Test; MCQ *correct* Option (1–1) | Không có dòng riêng |
-| Tên gọi | Class, *assign*, *include*, *choose*, *tag* | Classroom, *assigned*, *has-response*, *chooses*, *labels* |
+| Quan hệ chỉ có trong hình | Admin *manage* `tests`; MCQ *correct* `question_options` (1–1) | Không có dòng riêng |
+| Tên thực thể | Tên bảng, ví dụ `teacher_groups` | Tên khái niệm, ví dụ Classroom (xem bảng dưới) |
+| Tên quan hệ | *assign*, *include*, *choose*, *tag* | *assigned*, *has-response*, *chooses*, *labels* |
+
+Tên trong hình ứng với tên khái niệm trong phần chữ như sau. Trong hình, tên in đậm viết thường là tên bảng.
+
+| Tên khái niệm | Trong hình |
+| --- | --- |
+| User | `profiles` |
+| Classroom | `teacher_groups` |
+| Test, TestSection | `tests`, `test_sections` |
+| Question, Option, AcceptedAnswer | `questions`, `question_options`, `question_spr_accepted_answers` |
+| TestAttempt, AttemptAnswer | `test_attempts`, `attempt_answers` |
+| MistakeLabel | `user_review_reasons` |
+| Student, Teacher, Admin | Giữ nguyên, vì không có bảng riêng. Vai trò lưu ở `roles`, `user_roles` |
+| MCQ, SPR | Giữ nguyên, vì không có bảng riêng. Loại câu hỏi là cột `questions.question_type` |
+
+Năm quan hệ có bảng riêng thì tên bảng ghi cạnh hình thoi: *join* là `group_memberships`, *assign* là `test_group_assignments`, *contain* là `test_questions`, *correct* là `question_correct_options`, *tag* là `attempt_answer_reasons`.
 
 ## 1. Các thực thể và thuộc tính
 
@@ -154,7 +171,7 @@ Mermaid: `er/conceptual-er.mmd` chứa bản này dưới dạng `erDiagram` (Cr
 
 Để ER này không trượt về "thiên implement" (lưu ý mục 3 của cô), cố ý **không** đưa vào:
 
-- Tên bảng vật lý (`profiles`, `test_questions`...), cột FK, surrogate key dạng `*_id` cho bảng liên kết.
+- Cột FK, surrogate key cho bảng liên kết. Bảng liên kết như `test_questions` không thành hình chữ nhật: trong hình, tên của nó chỉ ghi cạnh hình thoi.
 - Thuộc tính `position` gắn vào Test hay Question — nó là thuộc tính của quan hệ *contains*.
 - Thực thể `Streak` / `user_streaks` — streak suy ra.
 - Bảng tách 1-1 cho MCQ/SPR hay cho AttemptAnswer vì hiệu năng: chuyên biệt hoá ở mức khái niệm là đủ; tầng vật lý quyết định cách lưu (xem `03-ER-TO-RELATIONAL-FD.md`).
