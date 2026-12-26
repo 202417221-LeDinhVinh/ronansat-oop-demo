@@ -1,6 +1,6 @@
 # Slides and report (Database Lab, group 08)
 
-Presentation on 28 December 2026. Version of 25 December 2026.
+Presentation on 28 December 2026. Version of 26 December 2026.
 
 | | Read | Edit |
 | --- | --- | --- |
