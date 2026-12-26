@@ -166,26 +166,43 @@ WHERE aa.attempt_id = '55555555-5555-5555-5555-555555555551'::uuid  -- :attempt_
   AND q.question_type = 'SPR'
   AND aa.text_answer IS NOT NULL;
 
--- Bước 2: tổng hợp điểm theo section rồi ghi về test_attempts (kèm mốc nộp).
+-- Bước 2: tổng hợp điểm theo section (tôn trọng mode full_length vs sectional)
+-- rồi ghi về test_attempts (kèm mốc nộp).
 UPDATE test_attempts ta
 SET submitted_at  = COALESCE(ta.submitted_at, now()),
     reading_score = s.reading_score,
     math_score    = s.math_score,
     total_score   = s.total_score
 FROM (
-    WITH per_section AS (
+    WITH target_attempt AS (
+        SELECT id, test_id, mode, sectional_section_name, sectional_module_number
+        FROM test_attempts
+        WHERE id = '55555555-5555-5555-5555-555555555551'::uuid  -- :attempt_id
+    ),
+    per_section AS (
         SELECT
             ts.section_name,
             COUNT(tq.question_id)               AS total_q,
             COUNT(*) FILTER (WHERE aa.is_correct) AS correct_q
-        FROM test_sections ts
+        FROM target_attempt ta_scope
+        JOIN test_sections ts  ON ts.test_id = ta_scope.test_id
         JOIN test_questions tq ON tq.test_section_id = ts.id
         LEFT JOIN attempt_answers aa
-               ON aa.attempt_id = '55555555-5555-5555-5555-555555555551'::uuid  -- :attempt_id
+               ON aa.attempt_id = ta_scope.id
               AND aa.test_id = ts.test_id
               AND aa.test_section_id = ts.id
               AND aa.question_id = tq.question_id
         WHERE ts.test_id = '22222222-2222-2222-2222-222222222222'::uuid  -- :test_id
+          AND (
+              ta_scope.mode = 'full_length'
+              OR (
+                  ts.section_name = ta_scope.sectional_section_name
+                  AND (
+                      ta_scope.sectional_module_number IS NULL
+                      OR ts.module_number = ta_scope.sectional_module_number
+                  )
+              )
+          )
         GROUP BY ts.section_name
     ),
     scaled AS (
@@ -201,7 +218,8 @@ FROM (
         MAX(scaled_score) FILTER (WHERE section_name = 'READING_WRITING') AS reading_score,
         MAX(scaled_score) FILTER (WHERE section_name = 'MATH')            AS math_score,
         CASE
-            WHEN MAX(scaled_score) FILTER (WHERE section_name = 'READING_WRITING') IS NOT NULL
+            WHEN (SELECT mode FROM target_attempt) = 'full_length'
+             AND MAX(scaled_score) FILTER (WHERE section_name = 'READING_WRITING') IS NOT NULL
              AND MAX(scaled_score) FILTER (WHERE section_name = 'MATH')            IS NOT NULL
             THEN MAX(scaled_score) FILTER (WHERE section_name = 'READING_WRITING')
                + MAX(scaled_score) FILTER (WHERE section_name = 'MATH')
