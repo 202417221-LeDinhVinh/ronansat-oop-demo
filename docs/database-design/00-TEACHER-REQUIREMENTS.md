@@ -57,17 +57,17 @@ Cô không chấm riêng báo cáo viết. Dùng slide, Word hay công cụ khá
 - **Transaction và isolation level:** dữ liệu nhất quán khi nhiều phiên cùng chạy, cơ chế khóa.
 - Làm đủ bài thực hành và lưu lại, tránh mất bài khi cô kiểm tra.
 
-## 6. Repo đã đáp ứng tới đâu (25/12/2026)
+## 6. Repo đã đáp ứng tới đâu (27/12/2026)
 
 | Yêu cầu | Đã có | Còn thiếu |
 | --- | --- | --- |
 | Mô tả bài toán | [01-BUSINESS-AND-BR.md](01-BUSINESS-AND-BR.md) | |
 | Các bước thiết kế | [02-CONCEPTUAL-ER.md](02-CONCEPTUAL-ER.md), [03-ER-TO-RELATIONAL-FD.md](03-ER-TO-RELATIONAL-FD.md) | |
 | Query | 42 query trong [database/queries](../../database/queries/) | |
-| Function, trigger | 6 trigger và function báo cáo lớp | Phần làm bài và chấm điểm chưa có function, trigger hay view |
+| Function, trigger | 8 trigger, function báo cáo lớp, procedure nộp bài, view xếp hạng | |
 | Hai bộ dữ liệu | [generate-large-dataset.ts](../../scripts/generate-large-dataset.ts) sinh cả bộ nhỏ và bộ lớn | |
 | So sánh index | [Ngân hàng câu hỏi](../../database/benchmarks/r1-question-filter-index.sql), [lớp học và báo cáo lớp](../../database/benchmarks/r3-classroom-index.sql). Kết quả: [BENCHMARKS.md](BENCHMARKS.md), [BENCHMARKS-LONG.md](BENCHMARKS-LONG.md) | Streak và bảng xếp hạng chưa đo |
-| Kiểm tra đúng sai | [verification-checks.sql](../../database/demo/verification-checks.sql), [long-verification-checks.sql](../../database/demo/long-verification-checks.sql) | Phần chấm điểm, streak và xếp hạng chưa có file kiểm tra |
+| Kiểm tra đúng sai | [verification-checks.sql](../../database/demo/verification-checks.sql), [long-verification-checks.sql](../../database/demo/long-verification-checks.sql), [vi_test_demo.sql](../../database/demo/vi_test_demo.sql) | Streak mới kiểm tra một phần |
 | Transaction, isolation level | R2.Q4 chấm điểm trong một transaction, [thí nghiệm hai phiên](../../database/demo/long-isolation-levels.md) | |
 | Ứng dụng có giao diện | App Next.js chạy trên Supabase (PostgreSQL) | App chưa có trang cho giáo viên |
 | Bản in đen trắng | | Chưa in |

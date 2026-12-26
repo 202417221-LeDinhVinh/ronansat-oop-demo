@@ -10,15 +10,17 @@ Thư mục này **chỉ chứa SQL thuần** (PostgreSQL 13+): schema, query, fu
 | `queries/R3-users-classrooms.sql` | 13 query — người dùng, role, lớp học |
 | `queries/R4-personalization-analytics.sql` | 8 query — streak/leaderboard/analytics (dẫn xuất) |
 | `functions-triggers/long_users_classrooms.sql` | Trigger `trg_teacher_groups_role` (chỉ teacher được làm chủ lớp) và function `get_teacher_class_analytics` (báo cáo lớp) |
+| `functions-triggers/vi_attempts_scoring.sql` | Procedure nộp bài và chấm điểm, trigger khóa đáp án đã nộp, trigger kiểm tra nhãn lỗi, view xếp hạng, hai index. **Không nạp vào Supabase**, xem [mục bên dưới](#trigger-procedure-và-view-của-phần-chấm-điểm) |
 | `benchmarks/r3-classroom-index.sql` | Đo R3.Q1, Q6, Q12 và R4.Q8 khi có và không có index; so sánh hai cách viết R3.Q13. Kết quả: [BENCHMARKS-LONG.md](../docs/database-design/BENCHMARKS-LONG.md) |
 | `demo/long-verification-checks.sql` | 10 kiểm tra cho phần lớp học: trigger, username, ghi danh, giao đề, đổi hạn nộp, báo cáo lớp, R3.Q13 |
+| `demo/vi_test_demo.sql` | Kiểm tra procedure, hai trigger và view của phần chấm điểm. File không tự `ROLLBACK`, để lại 2 tài khoản và 1 đề |
 | `demo/long-isolation-levels.md` | Thí nghiệm hai phiên cùng chạy: Read Committed, Repeatable Read, đăng ký trùng username |
 
 Tổng: **42 query** (R1: 14, R2: 7, R3: 13, R4: 8).
 
 ## Phân công nhóm 08
 
-Cập nhật 25/12/2026 theo những gì đang có trong repo. Bảng này **thay cho** phân công trong bản spec v2.0 và file `GUI-NHOM.md` ngày 24/12. Yêu cầu và cách chấm của cô: [00-TEACHER-REQUIREMENTS.md](../docs/database-design/00-TEACHER-REQUIREMENTS.md).
+Cập nhật 27/12/2026 theo những gì đang có trong repo. Bảng này **thay cho** phân công trong bản spec v2.0 và file `GUI-NHOM.md` ngày 24/12. Yêu cầu và cách chấm của cô: [00-TEACHER-REQUIREMENTS.md](../docs/database-design/00-TEACHER-REQUIREMENTS.md).
 
 "Phụ trách" nghĩa là giải thích được phần đó trước cô, sửa được khi cô đổi yêu cầu, và làm nốt việc còn lại của phần đó.
 
@@ -28,27 +30,23 @@ Cập nhật 25/12/2026 theo những gì đang có trong repo. Bảng này **tha
 | **Query** | R1.Q1–Q14 | R3.Q1–Q13, R4.Q7, R4.Q8 | R2.Q1–Q7, R4.Q1–Q6 |
 | **Bảng** | `tests`, `test_sections`, `questions`, `test_questions`, `question_options`, `question_correct_options`, `question_spr_accepted_answers` | `profiles`, `roles`, `user_roles`, `teacher_groups`, `group_memberships`, `test_group_assignments` | `test_attempts`, `attempt_answers`, `user_review_reasons`, `attempt_answer_reasons` |
 | **BR** | BR03–BR08 | BR01, BR02, BR13, BR14, BR17 (báo cáo lớp) | BR09–BR12, BR15, BR16, BR17 (xếp hạng, báo cáo cá nhân) |
-| **Function, trigger** | `enforce_question_type_consistency` (4 trigger), `ensure_test_publishable` (1 trigger) | `trg_check_teacher_role` (1 trigger), `get_teacher_class_analytics` | Chưa có |
-| **Đo index** | R1.Q7 | R3.Q1, Q6, Q12, R4.Q8 | Chưa có |
+| **Function, trigger** | `enforce_question_type_consistency` (4 trigger), `ensure_test_publishable` (1 trigger) | `trg_check_teacher_role` (1 trigger), `get_teacher_class_analytics` | `submit_and_grade_attempt`, `calc_sat_scaled_score`, `lock_submitted_attempt_answers` (1 trigger), `validate_attempt_answer_reason` (1 trigger), view `v_student_leaderboard` |
+| **Đo index** | R1.Q7 | R3.Q1, Q6, Q12, R4.Q8 | Có 2 index, chưa có script đo |
 | **Việc khác** | Script sinh dữ liệu và dựng DB demo, app Next.js và Supabase, chạy demo app | ERD, slide, báo cáo Word, thí nghiệm isolation level | |
 
-Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, trigger và function lớp học, script đo index và file kiểm tra của phần mình.
+Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, trigger và function lớp học, script đo index và file kiểm tra của phần mình. Vĩ sửa R2.Q4, thêm procedure, trigger, view và file kiểm tra của phần chấm điểm.
 
 ### Việc còn lại
 
-Hạn nhóm đã đề ra: **22:00 thứ Bảy 26/12**.
+**Vĩ:** đã xong bản sửa R2.Q4, procedure nộp bài, trigger khóa đáp án, trigger nhãn lỗi và view xếp hạng. Long đã chạy thử ngày 27/12, kết quả ở [mục bên dưới](#trigger-procedure-và-view-của-phần-chấm-điểm). Còn lại:
 
-**Vĩ** (làm mục 1 trước; nếu không kịp hết thì cần ít nhất một function, trigger hoặc view, và một phép đo index):
-
-1. Sửa R2.Q4: lượt chỉ thi một module đang bị chia cho số câu của cả đề. Cách sửa đã chốt trong [TEAM-DECISIONS.md](../docs/database-design/TEAM-DECISIONS.md): đọc cột `mode` để chỉ tính phần đã thi.
-2. Gói R2.Q4 thành function nộp bài.
-3. Trigger không cho sửa đáp án sau khi nộp. Tạo trigger sau khi nạp dữ liệu, và vẫn cho R4.Q5 thêm dòng trống cho câu bỏ qua.
+1. Thêm `FOR UPDATE` vào lệnh `SELECT` đầu tiên của `submit_and_grade_attempt`. Hiện nay hai phiên cùng nộp một lượt **chưa có câu trả lời nào** thì cả hai đều thành công, nên lượt đó bị nộp hai lần. Đã thử: thêm `FOR UPDATE` thì phiên thứ hai báo lỗi đã nộp.
+2. Bọc `vi_test_demo.sql` trong `BEGIN` … `ROLLBACK`. Đã thử: file vẫn đạt và dữ liệu không đổi.
+3. Index `idx_test_attempts_test_submitted` không được dùng trong các query đã đo (chấm điểm, R2.Q6, xếp hạng, báo cáo lớp). Tìm query cần nó, hoặc bỏ đi.
 4. Query đổi đáp án khi đang thi: R2.Q2 và R2.Q3 chỉ thêm mới, nên trả lời lại cùng một câu thì lỗi trùng.
-5. View bảng xếp hạng từ R4.Q3.
-6. Ba query: xem lại bài kèm lời giải, tạo nhãn lỗi, lọc câu sai theo nhãn.
-7. Đo index cho streak hoặc bảng xếp hạng.
+5. Ba query: xem lại bài kèm lời giải, tạo nhãn lỗi, lọc câu sai theo nhãn.
 
-**Vĩnh:** xem [ISSUES-VINH.md](../docs/database-design/ISSUES-VINH.md). Làm trước hai việc: `npm install` lỗi trên máy mới, và tài liệu chuẩn hóa nói khác slide.
+**Vĩnh:** xem [ISSUES-VINH.md](../docs/database-design/ISSUES-VINH.md). Làm trước ba việc: không nạp trigger khóa bài vào Supabase, `npm install` lỗi trên máy mới, và tài liệu chuẩn hóa nói khác slide.
 
 **Long:** đã xong các việc được giao. R3.Q4 và R3.Q5 giờ tự kiểm tra role `student` và chủ lớp.
 
@@ -75,8 +73,8 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 | --- | --- |
 | R1 là người dùng, R2 là ngân hàng câu hỏi, R3 là thi và chấm điểm | Theo repo: R1 ngân hàng câu hỏi, R2 thi và chấm điểm, R3 người dùng, R4 cá nhân hóa và thống kê |
 | 21 BR (BR01–BR21) | 17 BR (BR01–BR17), đã đánh số lại |
-| Trigger tự chấm điểm và trigger cập nhật streak | Không có. Chấm điểm bằng R2.Q4, streak tính bằng R4.Q1 |
-| Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng. Chưa có view, xếp hạng bằng R4.Q3 và R4.Q4 |
+| Trigger tự chấm điểm và trigger cập nhật streak | Không có. Chấm điểm bằng R2.Q4 hoặc procedure `submit_and_grade_attempt`, streak tính bằng R4.Q1 |
+| Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng. View có rồi, kết quả giống R4.Q3 |
 | Vĩnh viết toàn bộ trigger và function | Mỗi người có file riêng trong `functions-triggers/` |
 | Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Vĩ nói cả ánh xạ ER và chuẩn hóa. Long nói phần lớp học, báo cáo lớp và đo index |
 
@@ -205,13 +203,33 @@ Cả hai nằm trong `functions-triggers/long_users_classrooms.sql`, chạy lạ
 | `trg_teacher_groups_role` | Trigger `BEFORE INSERT OR UPDATE OF teacher_id` trên `teacher_groups` | BR14 | Báo lỗi `check_violation` nếu `teacher_id` không có role `teacher`. Thu hồi role (R3.Q8) của người đang có lớp thì không bị chặn |
 | `get_teacher_class_analytics(p_group_id, p_teacher_id)` | Function `STABLE`, trả về `jsonb` | BR17, BR13 | Gộp R4.Q7 và R4.Q8 thành một báo cáo lớp. Sai lớp hoặc sai giáo viên thì trả về `NULL` |
 
+### Trigger, procedure và view của phần chấm điểm
+
+Tất cả nằm trong `functions-triggers/vi_attempts_scoring.sql`, chạy lại nhiều lần không lỗi. Nạp **sau** khi nạp dữ liệu, vì trigger khóa bài chặn việc thêm đáp án cho lượt đã nộp.
+
+| Tên | Loại | BR | Việc làm |
+| --- | --- | --- | --- |
+| `submit_and_grade_attempt(p_attempt_id)` | Procedure | BR08, BR09, BR12 | Chấm và nộp một lượt trong một lời gọi, theo cùng cách tính với R2.Q4. Lượt đã nộp thì báo lỗi |
+| `calc_sat_scaled_score(p_correct, p_total)` | Function | BR12 | Đổi số câu đúng ra thang 200–800 |
+| `trg_lock_submitted_attempt_answers` | Trigger trên `attempt_answers` | BR09 | Không cho thêm, sửa, xóa đáp án của lượt đã nộp. Vẫn cho thêm dòng trống để gắn nhãn câu bỏ qua (R4.Q5) |
+| `trg_validate_attempt_answer_reason` | Trigger trên `attempt_answer_reasons` | BR15 | Chặn gắn nhãn cho câu đúng, hoặc nhãn của học sinh khác |
+| `v_student_leaderboard` | View | BR16, BR17 | Bảng xếp hạng, cùng kết quả với R4.Q3 |
+
+Kết quả chạy thử ngày 27/12 trên PostgreSQL 18:
+
+- **Chấm điểm:** bộ lớn có 16.087 lượt đã nộp. Cả R2.Q4 lẫn procedure cho đúng điểm đã lưu ở 12.824 lượt đủ hai phần. 3.263 lượt chỉ thi một module chỉ đúng sau khi điền cột `mode`, vì script sinh dữ liệu không ghi cột này (mặc định là `full_length`).
+- **Index `(attempt_id, is_correct)`:** 11 MB. Báo cáo lớp trung bình 300 lớp giảm từ 2,49 ms xuống 1,63 ms.
+- **Chưa chặn:** `UPDATE` thẳng điểm hoặc `submitted_at` trong `test_attempts`.
+
+**Không nạp file này vào Supabase khi app đang dùng.** App ghi `submitted_at` trước rồi mới ghi đáp án, nên trigger khóa bài sẽ chặn bước sau. Đã mô phỏng bằng SQL: lượt thi có điểm nhưng còn 0 đáp án. Cách sửa nằm trong [ISSUES-VINH.md](../docs/database-design/ISSUES-VINH.md).
+
 ### Thi hành ở tầng ứng dụng (schema SQL không biểu diễn được)
 
 Các ràng buộc sau **không** có trong DDL và phải do tầng ứng dụng (hoặc quy ước truy vấn đã ghi ở header R2/R3) bảo đảm — xem thêm chú thích trong header `queries/R2-attempts-scoring.sql` và `queries/R3-users-classrooms.sql`:
 
 - **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không (riêng luật tạo lớp ⇒ teacher đã được chặn ở tầng DB bằng trigger `trg_teacher_groups_role`, xem mục trên; R3.Q4 tự kiểm tra người được ghi danh có role `student`, R3.Q5 tự kiểm tra người giao là chủ lớp, nhưng INSERT thẳng vào bảng thì không bị chặn). Sai **loại** câu hỏi (MCQ mang text_answer, SPR mang option, options cho SPR...) thì ngược lại đã chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`.
 - **Hạn nộp (deadline, BR13):** `test_group_assignments.due_date` chỉ là cột lưu hạn; cả schema lẫn ứng dụng đều không chặn nộp sau hạn. Bài nộp muộn vẫn được nhận và tính điểm, R4.Q7 chỉ không tính là đúng hạn.
-- **Vòng đời attempt (BR09):** nộp đúng một lần, sau nộp không ghi/sửa `attempt_answers` — schema không có CHECK nào chặn UPDATE sau `submitted_at`.
+- **Vòng đời attempt (BR09):** đáp án của lượt đã nộp được khóa bằng trigger khi đã nạp `vi_attempts_scoring.sql`. Riêng `schema.sql` thì chưa chặn. Điểm và `submitted_at` trong `test_attempts` thì không có gì chặn UPDATE.
 - **Ẩn đáp án khi đang thi** (`exam_mode`, R1.Q3): CASE trong truy vấn, không phải ràng buộc schema.
 - **Phân loại MCQ/SPR nhất quán sâu hơn `question_type`:** ví dụ câu MCQ không có SPR accepted answers — schema CHECK `question_type` và tách bảng đáp án, việc nhất quán thuộc tầng ứng dụng.
 - **Error-log dedup/`resolved` (BR15/BR16):** derived/app-level, không có bảng/cột riêng trong SQL (xem `01-BUSINESS-AND-BR.md`). **Từ vựng (BR18)** thuộc app Mongo, ngoài 17 bảng này.
@@ -229,8 +247,9 @@ createdb -U postgres ronansat_local
 # 2. Dựng schema
 psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/schema.sql
 
-# 3. Thêm trigger và function của phần lớp học (nếu có nạp dữ liệu mẫu thì nạp trước bước này)
+# 3. Thêm trigger, function, procedure và view (nếu có nạp dữ liệu mẫu thì nạp trước bước này)
 psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/functions-triggers/long_users_classrooms.sql
+psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/functions-triggers/vi_attempts_scoring.sql
 
 # 4. Chạy từng bộ query (thay các literal mẫu bằng UUID thật của dữ liệu local)
 psql -U postgres -d ronansat_local -v ON_ERROR_STOP=1 -f database/queries/R1-exam-question-bank.sql
