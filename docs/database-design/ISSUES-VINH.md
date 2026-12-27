@@ -76,7 +76,7 @@ npm error peerOptional @types/node@"^22.0.0 || >=24.0.0" from vitest@5.1.0
 
 ### 3. Tài liệu chuẩn hóa nói khác slide
 
-[03-ER-TO-RELATIONAL-FD.md](03-ER-TO-RELATIONAL-FD.md) kết luận cả 17 bảng đạt 3NF. Slide 30, slide 31 và báo cáo nói 14 bảng đạt, 3 bảng còn dư thừa có chủ đích. Cô đọc cả hai sẽ hỏi.
+[03-ER-TO-RELATIONAL-FD.md](03-ER-TO-RELATIONAL-FD.md) kết luận cả 17 bảng đạt 3NF. Slide 29, slide 30 và báo cáo nói 14 bảng đạt, 3 bảng còn dư thừa có chủ đích. Cô đọc cả hai sẽ hỏi.
 
 | Bảng | Dòng trong file | Vì sao chưa đạt |
 | --- | --- | --- |
@@ -107,9 +107,9 @@ Bảng file ở đầu `database/README.md` cũng thiếu `vinh_question_bank.sq
 
 ### 5. Xác nhận phân công và slide
 
-- Bảng phân công và slide đề xuất nằm trong [database/README.md](../../database/README.md#phân-công-nhóm-08). Slide đề xuất cho bạn: 2–6, 8, 14–15, 23, 26 (hai dòng cuối), 28.
+- Bảng phân công và slide đề xuất nằm trong [database/README.md](../../database/README.md#phân-công-nhóm-08). Slide đề xuất cho bạn: 2–6, 8, 14–15, 22, 25 (hai dòng cuối), 26.
 - Slide và báo cáo nằm trong [docs/final-report](../final-report/README.md). File PPTX có sẵn ghi chú nói cho từng slide.
-- Bạn chạy demo app ở slide 28. Nhớ chạy thử từ đầu đến cuối trên đúng máy sẽ mang đi.
+- Bạn chạy demo app ở slide 26. Nhớ chạy thử từ đầu đến cuối trên đúng máy sẽ mang đi.
 
 ## Nếu kịp
 
@@ -174,7 +174,7 @@ Slide và báo cáo dẫn số liệu lấy từ script sinh dữ liệu hiện 
 
 - bộ lớn có 1.452.859 câu trả lời và 3.894 lớp;
 - lớp `Local Class 1` có 9 học sinh, 3 bạn chưa nộp, tỉ lệ đúng hạn 0,1111;
-- thời gian đo index ở slide 25, 26.
+- thời gian đo index ở slide 24, 25.
 
 Hạn chế đã biết là lớp trong bộ lớn quá nhỏ, trung bình 1,9 học sinh. Để sau buổi báo cáo hãy sửa.
 
