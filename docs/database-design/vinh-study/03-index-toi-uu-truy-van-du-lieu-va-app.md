@@ -1,6 +1,6 @@
 # File 03: Storage, Index, Query Processing, Dữ Liệu Kiểm Thử & App Supabase
 
-File này gom lý thuyết **Chương 06, 07** của môn IT3292E gắn thẳng vào **Benchmark R1.Q7 (Slide 27)**, **2 bộ dữ liệu (Slide 24)** và **App Next.js nối Supabase (Slide 29)**.
+File này gom lý thuyết **Chương 05, 06** của môn IT3292E gắn thẳng vào **Benchmark R1.Q7 (Slide 26)**, **2 bộ dữ liệu (Slide 24)** và **App Next.js nối Supabase (Slide 3)**.
 
 ---
 
@@ -15,7 +15,7 @@ File này gom lý thuyết **Chương 06, 07** của môn IT3292E gắn thẳng 
 | Loại Index | Hình ảnh trực quan | Mạnh nhất khi nào? | Yếu điểm / Lưu ý ở PostgreSQL |
 | :--- | :--- | :--- | :--- |
 | **B+-Tree** *(mặc định)* | **Mục lục sách nhiều tầng.** Cây luôn cân bằng: các node bên trên chỉ chỉ đường, mọi con trỏ dòng dữ liệu nằm ở **node lá** và nối đuôi ngang với nhau. | Tốt cho cả tìm bằng (`=`), tìm khoảng (`<`, `>`, `BETWEEN`), sắp xếp (`ORDER BY`), khớp đầu chuỗi. | **Loại duy nhất ép được `UNIQUE`** trong PostgreSQL! |
-| **Hash Index** | **Công thức nhảy thẳng tới đúng ngăn tủ** (`h(x)` ra địa chỉ bucket). | Hơi nhỉnh hơn B+-Tree khi tìm khớp chính xác 100% (`=`). *(Vd ở Slide 27: `0.01 ms` vs `0.03 ms`.)* | Không hỗ trợ tìm khoảng, không hỗ trợ `ORDER BY`, **không ép được `UNIQUE`** ở PG. |
+| **Hash Index** | **Công thức nhảy thẳng tới đúng ngăn tủ** (`h(x)` ra địa chỉ bucket). | Hơi nhỉnh hơn B+-Tree khi tìm khớp chính xác 100% (`=`). *(Vd ở Slide 35: `0.01 ms` vs `0.03 ms`.)* | Không hỗ trợ tìm khoảng, không hỗ trợ `ORDER BY`, **không ép được `UNIQUE`** ở PG. |
 
 ### 2 cặp khái niệm hay bị hỏi định nghĩa (thuộc 2 câu!)
 - **Sparse vs Dense Index:**
@@ -43,11 +43,11 @@ Trong bước **Optimizer** có 3 việc chính:
 ### 3 lý do "có Index rồi mà PostgreSQL vẫn chạy `Seq Scan`" (câu tủ vấn đáp!)
 1. **Bảng quá nhỏ:** *Quyển sổ tay có đúng 2 trang* thì đọc tuốt từ đầu đến cuối nhanh hơn nhiều so với việc lật mục lục rồi nhảy đi nhảy lại! (Đó là lý do bộ demo ~196 câu không đo thấy khác biệt.)
 2. **Kết quả lọc chiếm quá nhiều phần trăm bảng:** Ví dụ lọc câu hỏi `difficulty = 'medium'` dính tới 50% bảng → mở index rồi nhảy lung tung đọc heap còn tốn hơn đọc thẳng 1 lượt `Seq Scan`!
-3. **Câu truy vấn không khớp biểu thức của Index:** Ví dụ của Long trên Slide 27 — tạo index trên `username`, nhưng query lại tìm `LOWER(username)` → PostgreSQL **bỏ qua index luôn** (`5.71 ms`, thậm chí chậm hơn!).
+3. **Câu truy vấn không khớp biểu thức của Index:** Ví dụ của Long trên Slide 26 — tạo index trên `username`, nhưng query lại tìm `LOWER(username)` → PostgreSQL **bỏ qua index luôn** (`5.71 ms`, thậm chí chậm hơn!).
 
 ---
 
-## 3. Phân tích Benchmark R1.Q7 của Vĩnh (Slide 27 & `BENCHMARKS.md`)
+## 3. Phân tích Benchmark R1.Q7 của Vĩnh (Slide 26 & `BENCHMARKS.md`)
 
 ### 3 index phụ trong phần của Vĩnh (`vinh_question_bank.sql` & `schema.sql`)
 - `idx_questions_skill_difficulty_type` trên `(skill, difficulty, question_type)`
@@ -57,7 +57,7 @@ Trong bước **Optimizer** có 3 việc chính:
 ### Vì sao phải bơm thêm 60.000 câu rồi `ROLLBACK`? (`r1-question-filter-index.sql`)
 Bộ demo thật chỉ có **~196 câu hỏi** (2 đề SAT mẫu) — quá bé, kiểu gì PostgreSQL cũng chạy `Seq Scan`. Nên script benchmark mở `BEGIN`, dùng `generate_series(1, 60000)` bơm thêm 60.000 câu giả lập, gọi `ANALYZE questions;`, chạy `EXPLAIN (ANALYZE, BUFFERS)` khi **xóa index** rồi khi **có index**, cuối cùng **`ROLLBACK`** để dữ liệu thật sạch nguyên không dính 1 dòng rác nào!
 
-### Số liệu đo thật trên PostgreSQL 18 (60.196 câu — khớp Slide 27 & `BENCHMARKS.md`)
+### Số liệu đo thật trên PostgreSQL 18 (60.196 câu — khớp Slide 26 & `BENCHMARKS.md`)
 | Truy vấn | Không index | Có index `(skill, difficulty, question_type)` | Nhanh hơn | Kế hoạch thực thi |
 | :--- | :--- | :--- | :--- | :--- |
 | **R1.Q7** (lọc + `ORDER BY created_at DESC LIMIT 20`) | **18.8 ms** | **11.2 ms** | **~1.7×** (~40%) | `Seq Scan` → `Bitmap Heap Scan + Sort (top-N)` |
@@ -95,7 +95,7 @@ Do script [scripts/generate-large-dataset.ts](../../../scripts/generate-large-da
 3. **Có dữ liệu "đa dạng & góc cạnh":** Khoảng **1/3 đáp án sai** (37% bộ nhỏ, 34% bộ lớn), có câu bỏ trống (`omitted`), có bài đang làm dở (`submitted_at IS NULL`), có đề `draft` và `archived`, có 2 lớp của 2 giáo viên khác nhau (người giao bài luôn là chủ lớp).
 4. **Cài sẵn đuôi streak cuối tháng 12:** Học sinh mẫu `111...111` có bài nộp liên tiếp những ngày 25, 26, 27/12/2026 để khi demo leaderboard luôn hiện streak dương.
 
-- **Thừa nhận thẳng 1 hạn chế (Slide 24 & 30):** Bộ lớn có trung bình chỉ **1.9 học sinh/lớp** (quá ít), nên khi benchmark các query lớp học thì script đo của Long phải bơm tạm 20.000 học sinh và 2.000 lớp trong transaction rồi `ROLLBACK`.
+- **Thừa nhận thẳng 1 hạn chế (Slide 24):** Bộ lớn có trung bình chỉ **1.9 học sinh/lớp** (quá ít), nên khi benchmark các query lớp học thì script đo của Long phải bơm tạm 20.000 học sinh và 2.000 lớp trong transaction rồi `ROLLBACK`.
 - **Ghi nhớ nhanh `build-demo-database.ts` (4 bước dựng DB demo đúng thứ tự):**
   1. Tạo 17 bảng (`database/schema.sql`).
   2. Nạp bộ dữ liệu nhỏ (`dataset.sql`, seed 42, `--users 20`).
@@ -104,7 +104,7 @@ Do script [scripts/generate-large-dataset.ts](../../../scripts/generate-large-da
 
 ---
 
-## 5. App Next.js nối Supabase PostgreSQL thế nào? (Slide 29)
+## 5. App Next.js nối Supabase PostgreSQL thế nào? (Slide 3)
 
 Giải thích cực gọn trong 20 giây nếu cô hỏi kiến trúc ứng dụng:
 ```

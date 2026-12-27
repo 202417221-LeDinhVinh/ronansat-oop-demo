@@ -1,6 +1,6 @@
 # File 02: SQL (R1.Q1–Q14), Ràng Buộc vs Trigger & Transaction/ACID
 
-File này gom trọn lý thuyết **Chương 02, 03, 08, 09** của môn IT3292E gắn thẳng vào **14 câu query `R1.Q1–Q14`** và **2 hàm / 5 trigger** của Vĩnh (**Slide 14, 15, 16**).
+File này gom trọn lý thuyết **Chương 02, 03, 07, 08** của môn IT3292E gắn thẳng vào **14 câu query `R1.Q1–Q14`** và **2 hàm / 5 trigger** của Vĩnh (**Slide 14, 15, 16, 17**). *(Muốn đọc mổ xẻ 100% từng dòng code SQL, xem [06-giai-thich-100-phan-tram-code-sql-va-trigger.md](./06-giai-thich-100-phan-tram-code-sql-va-trigger.md).)*
 
 ---
 
@@ -63,7 +63,7 @@ Chia thành **4 cụm siêu dễ thuộc**:
 
 ---
 
-## 3. Khi nào dùng Constraint vs Trigger? (Chương 08 + Slide 14)
+## 3. Khi nào dùng Constraint vs Trigger? (Chương 07 + Slide 14)
 
 ### Ví dụ đời thường: "Khóa từ tại chỗ" vs "Bảo vệ chạy đi hỏi phòng khác"
 - **Khóa từ tại chỗ (`PK`, `UNIQUE`, `FOREIGN KEY`, `CHECK`):** Rẻ, cực nhanh, không phải viết code. Cứ dùng cái này trước tiên!
@@ -81,7 +81,7 @@ Chia thành **4 cụm siêu dễ thuộc**:
 - **Biến đặc biệt:** **`NEW`** (giá trị mới khi `INSERT`/`UPDATE`), **`OLD`** (giá trị cũ khi `UPDATE`/`DELETE`), **`TG_TABLE_NAME`** (tên bảng vừa bắn trigger — nhờ biến này 1 hàm dùng chung cho nhiều bảng!).
 - **Cú pháp đặc trưng PostgreSQL:** Khác Oracle viết luôn code trong trigger, PostgreSQL tách 2 bước: (1) tạo hàm `PL/pgSQL` có `RETURNS trigger` và `RETURN NEW;`, rồi (2) gắn hàm đó bằng `CREATE TRIGGER ... EXECUTE FUNCTION ...`.
 
-### Thuộc lòng 2 hàm / 5 trigger của Vĩnh (Slide 16)
+### Thuộc lòng 2 hàm / 5 trigger của Vĩnh (Slide 17)
 
 #### Hàm 1: `enforce_question_type_consistency()` — phục vụ **4 trigger** (BR06)
 Dùng chung 1 hàm duy nhất (kiểm tra `TG_TABLE_NAME`!) thay vì chép 4 hàm giống nhau. Trước tiên nó tra `question_type` của `NEW.question_id` trong bảng `questions`, sau đó chia nhánh:
@@ -107,7 +107,7 @@ Gắn `BEFORE UPDATE OF status ON tests FOR EACH ROW`.
 
 ---
 
-## 4. Transaction, ACID & Isolation Levels (Chương 09 + Slide 28)
+## 4. Transaction, ACID & Isolation Levels (Chương 08 + Slide 36 dự phòng)
 
 ### ACID qua ví dụ chuyển khoản ngân hàng 500k (4 chữ thuộc trong 15 giây)
 - **A — Atomicity** *(Trọn gói: hoặc tất cả, hoặc không gì cả)*: Trừ tiền tài khoản A và cộng tiền tài khoản B phải đi chung. Lỗi ở bước cộng thì bước trừ phải quay xe (`ROLLBACK`). → *Áp ở `R1.Q5`, `R1.Q10`, `R1.Q11`, và `R2.Q4` của Vĩ.*
@@ -127,7 +127,7 @@ Nhờ **MVCC (Multi-Version Concurrency Control)** — mỗi dòng có thể gi�
 1. **`Read Uncommitted` bị PostgreSQL đổi luôn thành `Read Committed`** (mức mặc định) ⇒ **Dirty Read KHÔNG BAO GIỜ xảy ra** ở PostgreSQL!
 2. Từ **`Repeatable Read`**, PostgreSQL giữ cố định **1 ảnh chụp dữ liệu (snapshot)** cho toàn bộ transaction từ câu lệnh đầu tiên ⇒ **chặn luôn cả Phantom Read** (chặt hơn chuẩn SQL thường!). Chỉ còn *Serialization Anomaly* mới cần lên tới **`Serializable`**.
 
-**Liên hệ thẳng thí nghiệm 2 phiên của nhóm (Slide 28):**
+**Liên hệ thẳng thí nghiệm 2 phiên của nhóm (Slide 36 dự phòng):**
 - Phiên A đếm sĩ số lớp 2 lần, giữa chừng phiên B thêm 1 học sinh và commit:
   - Ở `Read Committed`: đếm được **9 → 10** (vì mỗi câu `SELECT` lấy ảnh chụp mới nhất).
   - Ở `Repeatable Read`: đếm được **9 → 9**, chỉ sau khi A `COMMIT` rồi đếm lại mới ra **10**.

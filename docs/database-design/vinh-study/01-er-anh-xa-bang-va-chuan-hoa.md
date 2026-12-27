@@ -1,6 +1,6 @@
 # File 01: Khóa, Mô Hình ER, Ánh Xạ Sang 7 Bảng & Chuẩn Hóa (1NF → 2NF → 3NF)
 
-File này gom đúng phần lý thuyết **Chương 01, 04, 05.1, 05.2** của môn IT3292E có mặt trong **Slide 3, 5, 6, 9** và **7 bảng ngân hàng đề/câu hỏi** của bạn. *(Lưu ý: môn mình chỉ học **1NF, 2NF, 3NF**, không học BCNF nên tuyệt đối không nhắc BCNF trước cô.)*
+File này gom đúng phần lý thuyết **Chương 01, 04, 05.1, 05.2** của môn IT3292E có mặt trong **Slide 4, 6, 7, 9** (bộ 36 slide) và **7 bảng ngân hàng đề/câu hỏi** của bạn. *(Lưu ý: môn mình chỉ học **1NF, 2NF, 3NF**, không học BCNF nên tuyệt đối không nhắc BCNF trước cô.)*
 
 ---
 
@@ -57,7 +57,7 @@ Cô đã hỏi thẳng câu này ở Review 1: *"Đổi `position` của một c
 - **Cây bên phần Long: `User` → `Student` / `Teacher` / `Admin` (`{overlapping}`):**
   - **`overlapping`** = *được trùng nhau*: 1 người vừa là giáo viên vừa là học sinh tự luyện thi vẫn được!
 
-### Bảng ánh xạ Slide 9 → 7 bảng vật lý của Vĩnh (học thuộc 1 bảng này là cân trọn Slide 9 + 11)
+### Bảng ánh xạ Slide 9 → 7 bảng vật lý của Vĩnh (học thuộc 1 bảng này là cân trọn Slide 9 + 12)
 | Trên ERD (Slide 9) | Loại quan hệ / quy tắc ánh xạ (Chương 04) | Biến thành gì trong PostgreSQL? |
 | :--- | :--- | :--- |
 | **`Test`** *(Strong entity)* | Thực thể có khóa riêng → 1 bảng riêng, giữ nguyên PK | `tests` (`id` PK, `title`, `status`, `visibility`, `owner_user_id` FK) |
@@ -84,7 +84,7 @@ Nói cực bình dân: **Biết `X` là suy ra chắc chắn 100% `Y`, không ba
   - **Phủ tối tiểu (Minimal cover):** bộ FD gọn nhất nhưng vẫn tương đương bộ gốc (vế phải 1 cột, không thừa cột ở vế trái, không thừa cả FD).
 
 ### Vì sao phải chuẩn hóa? 3 "tai nạn" (Anomalies) trên bảng Excel gộp
-Giả sử ai đó lười, gom tất cả `(section, question, position, question_text, skill, difficulty)` vào **1 bảng duy nhất** (Slide 13):
+Giả sử ai đó lười, gom tất cả `(section, question, position, question_text, skill, difficulty)` vào **1 bảng duy nhất** (Slide 31 dự phòng):
 
 | section | question | position | question_text |
 | :--- | :--- | :--- | :--- |
@@ -108,7 +108,7 @@ Chuyện gì xảy ra?
 - ***Lossless join (nối lại không mất/dư dòng giả):*** *cột chung là `question_id`, mà `question_id` lại là PK của `questions` (`question_id → question_text, skill...`) ⇒ JOIN lại y nguyên dữ liệu gốc!*
 - ***Dependency preservation (giữ nguyên mọi FD):*** *`{section, question} → position` nằm ở `test_questions`, `question → question_text...` nằm ở `questions`, không mất quy tắc nào.)*
 
-### Con số vàng phải thuộc lòng (khớp Slide 13, 31 & `03-ER-TO-RELATIONAL-FD.md`)
+### Con số vàng phải thuộc lòng (khớp Slide 31, 32 dự phòng & `03-ER-TO-RELATIONAL-FD.md`)
 - **Cả 17 bảng đạt 1NF.**
 - **16/17 bảng đạt 2NF** (duy nhất `attempt_answers` chưa đạt nghiêm ngặt).
 - **14/17 bảng đạt 3NF. Có đúng 3 bảng giữ dư thừa CÓ CHỦ ĐÍCH:**

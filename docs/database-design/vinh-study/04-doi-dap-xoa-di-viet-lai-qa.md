@@ -86,7 +86,7 @@ Cô Vũ Tuyết Trinh dặn rất rõ: *"Cô sẽ đổi yêu cầu hoặc dữ 
   );
   ```
   Sau đó bỏ cột `domain` khỏi `questions` và cho `questions.skill` tham chiếu FK tới `skills(skill)`.
-- **Đánh đổi:** Đẹp 3NF tuyệt đối và không lo 2 dòng cùng skill nhưng khác domain (hết Update anomaly); nhưng mọi câu lọc/báo cáo như `R1.Q7` hay `R4.Q8` đều phải `JOIN` thêm bảng `skills`. Nhóm giữ dư thừa có chủ đích và ghi rõ ở Slide 13 & `03-ER-TO-RELATIONAL-FD.md`.
+- **Đánh đổi:** Đẹp 3NF tuyệt đối và không lo 2 dòng cùng skill nhưng khác domain (hết Update anomaly); nhưng mọi câu lọc/báo cáo như `R1.Q7` hay `R4.Q8` đều phải `JOIN` thêm bảng `skills`. Nhóm giữ dư thừa có chủ đích và ghi rõ ở Slide 31 dự phòng & `03-ER-TO-RELATIONAL-FD.md`.
 
 ### 8. "Giờ người dùng chủ yếu lọc theo `domain` trước rồi mới tới `difficulty`, và hay lấy 20 câu mới nhất (`ORDER BY created_at DESC LIMIT 20`). Em sửa gì?"
 - **Trả lời:** **Không cần sửa câu SQL `R1.Q7`**, chỉ tạo lại index đúng thứ tự cột: cột lọc bằng (`=`) đứng trước, cột sắp xếp đứng cuối!
@@ -109,8 +109,8 @@ Cô Vũ Tuyết Trinh dặn rất rõ: *"Cô sẽ đổi yêu cầu hoặc dữ 
 3. **Tại sao `trg_tests_publish_guard` dùng `BEFORE UPDATE OF status` mà không dùng `AFTER UPDATE` hay `BEFORE UPDATE` chung chung?**
    > Dùng `BEFORE` để chặn *trước khi* trạng thái `'published'` kịp ghi vào bảng. Thêm `OF status` để admin sửa tiêu đề/mô tả không kích hoạt trigger thừa, đỡ tốn tài nguyên. *(Còn `INSERT` thẳng `'published'` là chừa đường cho script seed dữ liệu.)*
 
-4. **Slide 16 và báo cáo nói chưa chặn câu thiếu đáp án, sao mở code của em lại thấy có?**
-   > Dạ bản slide/báo cáo xuất ngày 25/12 nên còn ghi hạn chế đó. Sang ngày 26/12 khi rà lại `ISSUES-VINH.md`, em đã bổ sung luôn điều kiện thứ 3 vào `ensure_test_publishable()` (kiểm tra mỗi MCQ có correct option và mỗi SPR có ít nhất 1 accepted answer) kèm bài test #9 trong `verification-checks.sql` để khóa chặt BR07/BR08.
+4. **Báo cáo PDF ngày 27/12 nói chưa chặn câu thiếu đáp án, sao Slide 17 và code của em lại có?**
+   > Dạ bản báo cáo PDF cũ chưa kịp cập nhật phần bổ sung ngày 26/12 trong `ISSUES-VINH.md`. Hiện Slide 17, Slide 25, `schema.sql`, `vinh_question_bank.sql` và migration `20261226000000` đều đã bổ sung điều kiện thứ 3 vào `ensure_test_publishable()` (kiểm tra mỗi MCQ có correct option và mỗi SPR có ít nhất 1 accepted answer) kèm bài test #9 trong `verification-checks.sql` để khóa chặt BR07/BR08.
 
 5. **Sao trong `database/schema.sql` lại có bảng `error_log_entries` và cột `test_attempts.mode` không thấy trên ERD?**
    > Đó là phần phụ lục vận hành của **app demo** chứ không nằm trong 17 bảng ER lõi của môn Database — trong `schema.sql` và `README.md` tụi em ghi chú rõ ranh giới này. App cần `mode` để biết bài làm là *full-length* hay *sectional* (giúp chấm đúng 1 module), còn `error_log_entries` phục vụ màn hình sổ câu sai gọn trên UI.
