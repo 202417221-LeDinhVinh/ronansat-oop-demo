@@ -1,14 +1,14 @@
 # RonanSAT v2 (OOP edition) - Product & Architecture Spec
 
 Audience: the implementing agent. This is the binding spec for the v2 rewrite of this repo
-(`C:\Users\MHC\Desktop\ronansat-oop-demo`, git branch `v2-oop`, v1 is tagged `v1-mvp`).
+(this repository, `ronansat-oop-demo`; git branch `v2-oop`, v1 is tagged `v1-mvp`).
 It is a university **Object-Oriented Programming lab** project, so the code must clearly
 demonstrate OOP in TypeScript while also being a polished, working product.
 
 ## 0. Hard rules
 
-- Work only inside `C:\Users\MHC\Desktop\ronansat-oop-demo`. You MAY READ files in
-  `C:\Users\MHC\Desktop\ronansat-platform` for design reference (read-only). Never write,
+- Work only inside this repository (the `ronansat-oop-demo` checkout). You MAY READ files in
+  a sibling `ronansat-platform` checkout, if present, for design reference (read-only). Never write,
   delete, run scripts, run git, or install anything there.
 - Do not run any git command (I handle git).
 - English only for code, comments, identifiers, docs, and UI copy. Rewrite any Vietnamese comment you touch.
@@ -135,7 +135,7 @@ explained in README. Full-length total = R&W + Math. Sectional reports that sect
 
 ## 4. UI - match the current RonanSAT web design ("The Warm Studio")
 
-Read (read-only) in `C:\Users\MHC\Desktop\ronansat-platform`:
+Read (read-only) in a sibling `ronansat-platform` checkout, if present:
 - `docs/DESIGN.md` (sections 1-5; ignore dark mode, forum, courses and other features we do not build),
 - `app/globals.css` (`@theme inline` tokens: colors, radii, shadows, typography scale),
 - `components/ui/` (Button, Card, Badge, Tabs, Dialog, Input, Select ... look & API),

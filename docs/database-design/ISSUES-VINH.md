@@ -2,6 +2,8 @@
 
 Cập nhật 27/12/2026. Mục 0 và mục 9 là mới, sau khi chạy thử ba commit của Vĩ (`c42db4f`, `26d7caf`, `ae49be7`). Các mục khác kiểm tra ngày 25/12 trên commit `1bfb42c`. File này thay cho `GUI-VINH.md` ngày 24/12.
 
+> **Đã xử lý ngày 26/12/2026:** mục 1 (đã pull `origin/main`); mục 2 (`@types/node` `^22` + lockfile + ghi Node 22.13+ trong `README.md`/`engines` — `npm ci` sạch, `npm test` và `npm run build` đều đạt; log Vercel vẫn cần mở kiểm tra như ghi ở mục 2); mục 3 (`03-ER-TO-RELATIONAL-FD.md`: 14 bảng đạt 3NF, ba bảng giữ dư thừa có chủ đích, bỏ BCNF); mục 4 (`README.md` gốc: phân biệt migration cho DB mới/cũ; `database/README.md`: bảng file, bảng query R1.Q7–Q14, các bullet BR); mục 6 (publish guard chặn câu thiếu đáp án trong `database/schema.sql`, `database/functions-triggers/vinh_question_bank.sql`, hai migration cũ và migration mới `20261226000000_publish_guard_answer_key.sql`; thêm kiểm tra #9 trong `database/demo/verification-checks.sql`); mục 7 (banner đầu `APP-QUERY-AUDIT.md`, bảng thư mục theo môn học trong `README.md` gốc, bỏ đường dẫn máy cá nhân trong `docs/v2/SPEC.md` và guide demo); mục 8 (migration `20261226000001_long_users_classrooms.sql`). Mục 5 đã đối chiếu: bảng phân công và slide đề xuất trong `database/README.md` khớp đề xuất ở mục 5 dưới đây. Script sinh dữ liệu và seed 42 không đổi.
+
 Long chạy thử trên PostgreSQL 18 với bộ dữ liệu nhỏ (`--users 20 --attempts-per-user 3 --seed 42`). Phần npm chạy thử trên Node 22.11, npm 10.9, ở chế độ không cài thật.
 
 | # | Việc | Khi nào |

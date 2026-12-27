@@ -4,14 +4,17 @@ Thư mục này **chỉ chứa SQL thuần** (PostgreSQL 13+): schema, query, fu
 
 | File | Nội dung |
 |---|---|
-| `schema.sql` | DDL 17 bảng, 3NF. **Không chứa dữ liệu thật.** |
+| `schema.sql` | DDL 17 bảng (14 bảng đạt 3NF; `attempt_answers`, `test_attempts`, `questions` giữ dư thừa có chủ đích — xem [03-ER-TO-RELATIONAL-FD.md](../docs/database-design/03-ER-TO-RELATIONAL-FD.md)). **Không chứa dữ liệu thật.** |
 | `queries/R1-exam-question-bank.sql` | 14 query — ngân hàng đề/câu hỏi |
 | `queries/R2-attempts-scoring.sql` | 7 query — làm bài & chấm điểm |
 | `queries/R3-users-classrooms.sql` | 13 query — người dùng, role, lớp học |
 | `queries/R4-personalization-analytics.sql` | 8 query — streak/leaderboard/analytics (dẫn xuất) |
 | `functions-triggers/long_users_classrooms.sql` | Trigger `trg_teacher_groups_role` (chỉ teacher được làm chủ lớp) và function `get_teacher_class_analytics` (báo cáo lớp) |
+| `functions-triggers/vinh_question_bank.sql` | Index lọc R1.Q7 và publish guard `ensure_test_publishable()` (chặn đăng đề thiếu module/câu/đáp án); cùng nội dung nằm trong `schema.sql` và các migration `20261222000002`, `20261226000000` |
 | `functions-triggers/vi_attempts_scoring.sql` | Procedure nộp bài và chấm điểm, trigger khóa đáp án đã nộp, trigger kiểm tra nhãn lỗi, view xếp hạng, hai index. **Không nạp vào Supabase**, xem [mục bên dưới](#trigger-procedure-và-view-của-phần-chấm-điểm) |
+| `benchmarks/r1-question-filter-index.sql` | Đo R1.Q7 khi có và không có index (sinh thêm 60.000 câu trong transaction rồi ROLLBACK). Kết quả: [BENCHMARKS.md](../docs/database-design/BENCHMARKS.md) |
 | `benchmarks/r3-classroom-index.sql` | Đo R3.Q1, Q6, Q12 và R4.Q8 khi có và không có index; so sánh hai cách viết R3.Q13. Kết quả: [BENCHMARKS-LONG.md](../docs/database-design/BENCHMARKS-LONG.md) |
+| `demo/verification-checks.sql` | 9 kiểm tra trên DB demo: thời gian nộp, chủ lớp giao bài, streak, trigger loại câu, publish guard (gồm đề có câu thiếu đáp án), index R1.Q7 |
 | `demo/long-verification-checks.sql` | 10 kiểm tra cho phần lớp học: trigger, username, ghi danh, giao đề, đổi hạn nộp, báo cáo lớp, R3.Q13 |
 | `demo/vi_test_demo.sql` | Kiểm tra procedure, hai trigger và view của phần chấm điểm. File không tự `ROLLBACK`, để lại 2 tài khoản và 1 đề |
 | `demo/long-isolation-levels.md` | Thí nghiệm hai phiên cùng chạy: Read Committed, Repeatable Read, đăng ký trùng username |
@@ -35,7 +38,7 @@ Cập nhật 27/12/2026 theo những gì đang có trong repo. Bảng này **tha
 | **File kiểm tra** | `demo/verification-checks.sql` | `demo/long-verification-checks.sql` | `demo/vi_test_demo.sql` |
 | **Việc khác** | Script sinh dữ liệu và dựng DB demo, app Next.js và Supabase, chạy demo app | Slide, báo cáo Word, thí nghiệm isolation level | |
 
-**ERD là việc chung của cả ba người.** Khi trình bày, mỗi người giải thích hình của phần mình: Long slide 7, Vĩnh slide 8, Vĩ slide 9.
+**ERD là việc chung của cả ba người.** Khi trình bày, mỗi người giải thích hình của phần mình: Long slide 8, Vĩnh slide 9, Vĩ slide 10.
 
 Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, trigger và function lớp học, script đo index và file kiểm tra của phần mình. Vĩ sửa R2.Q4, thêm procedure, trigger, view và file kiểm tra của phần chấm điểm.
 
@@ -49,7 +52,7 @@ Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, t
 4. Query đổi đáp án khi đang thi: R2.Q2 và R2.Q3 chỉ thêm mới, nên trả lời lại cùng một câu thì lỗi trùng.
 5. Ba query: xem lại bài kèm lời giải, tạo nhãn lỗi, lọc câu sai theo nhãn.
 
-**Vĩnh:** xem [ISSUES-VINH.md](../docs/database-design/ISSUES-VINH.md). Làm trước ba việc: không nạp trigger khóa bài vào Supabase, `npm install` lỗi trên máy mới, và tài liệu chuẩn hóa nói khác slide.
+**Vĩnh:** xem [ISSUES-VINH.md](../docs/database-design/ISSUES-VINH.md). Các mục 1, 2, 3, 4, 6, 7, 8 đã xử lý ngày 26/12/2026; **lưu ý mục 0**: tuyệt đối không nạp trigger khóa bài của Vĩ vào Supabase khi app đang dùng. Mục 9 (cập nhật 2 script) chưa sửa để giữ nguyên dữ liệu demo trước buổi báo cáo.
 
 **Long:** đã xong các việc được giao. R3.Q4 và R3.Q5 giờ tự kiểm tra role `student` và chủ lớp.
 
@@ -57,19 +60,19 @@ Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, t
 
 - Chốt ai nói slide nào (bảng dưới).
 - Chạy thử demo từ đầu đến cuối và in một bản đen trắng.
-- `supabase/migrations` chưa có trigger và function lớp học. Demo phần lớp học bằng `psql` trên DB local thì không cần. Muốn demo trên Supabase thì phải thêm.
+- Trigger và function lớp học đã có trên Supabase ở `supabase/migrations/20261226000001_long_users_classrooms.sql` (áp sau `20261222000000_otas_schema.sql`); demo local bằng `psql` vẫn dùng `database/functions-triggers/long_users_classrooms.sql`.
 
 ### Ai nói slide nào (đề xuất, chờ cả nhóm chốt)
 
 Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 
-| Người nói | Slide |
+| Người nói | Slide (bản 36 slide, 28/12) |
 | --- | --- |
-| Vĩnh | 2–6 bài toán, 8 ERD đề thi, 14–15 ngân hàng câu hỏi, 22 dữ liệu, 24 (hai dòng cuối), 25 demo app |
-| Vĩ | 9 ERD lượt thi, 12–13 các bảng và ràng buộc, 16 chấm điểm, 21 streak |
-| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 17–20 lớp học và báo cáo lớp, 24 index |
-| Cả nhóm | 1 mở đầu, 23 kiểm tra đúng sai, 26 phân công |
-| Dự phòng | 27 đổi yêu cầu, 28 chuẩn hóa, 29 khóa của 17 bảng, 30 xếp hạng và báo cáo, 31 so sánh loại index, 32 cách đo index, 33 hai phiên cùng chạy. Chỉ mở khi cô hỏi |
+| Vĩnh | 1–3 mở đầu, bài toán & **demo sản phẩm trực tiếp** (từ PDF leak sang RonanSAT), 4–7 đối tượng/luồng/BR/sửa sau review 1, 9 ERD đề thi, 15–17 ngân hàng câu hỏi (42 query, **kỹ thuật SQL đặc sắc R1**, 5 trigger), 24 dữ liệu kiểm thử, 26 (2 dòng cuối) index R1.Q7, 28 đối chiếu đề cương IT3292E |
+| Vĩ | 10 ERD lượt thi, 13–14 các bảng và ràng buộc, 18 chấm điểm, 23 streak |
+| Long | 8 ERD lớp học, 11 ERD tổng quan, 12 từ ERD sang bảng, 19–22 lớp học và báo cáo lớp, 26 (6 dòng đầu) index |
+| Cả nhóm | 25 kiểm tra đúng sai (10/10 chặn, 9/9 kiểm tra), 27 demo SQL trực tiếp (Long & Vĩ; Vĩnh sẵn sàng R1 tùy chọn), 29 phân công |
+| Dự phòng | 30 đổi yêu cầu, 31 chuẩn hóa, 32 khóa của 17 bảng, 33 xếp hạng và báo cáo, 34 so sánh loại index, 35 cách đo index, 36 hai phiên cùng chạy. Chỉ mở khi cô hỏi |
 
 ### Khác gì so với bản phân công cũ
 
@@ -78,7 +81,7 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 | R1 là người dùng, R2 là ngân hàng câu hỏi, R3 là thi và chấm điểm | Theo repo: R1 ngân hàng câu hỏi, R2 thi và chấm điểm, R3 người dùng, R4 cá nhân hóa và thống kê |
 | 21 BR (BR01–BR21) | 17 BR (BR01–BR17), đã đánh số lại |
 | Trigger tự chấm điểm và trigger cập nhật streak | Không có. Chấm điểm bằng R2.Q4 hoặc procedure `submit_and_grade_attempt`, streak tính bằng R4.Q1 |
-| Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng. View có rồi, kết quả giống R4.Q3 |
+| Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng `user_streaks`. View có ở `vi_attempts_scoring.sql` (`v_student_leaderboard`, kết quả giống R4.Q3) |
 | Vĩnh viết toàn bộ trigger và function | Mỗi người có file riêng trong `functions-triggers/` |
 | Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Long nói phần ánh xạ ER, lớp học, báo cáo lớp và đo index. Chuẩn hóa chuyển xuống slide dự phòng |
 
@@ -126,6 +129,14 @@ File `docs/v3/TEAM-SPLIT-5-MEMBERS.md` là phân công của môn OOP, không á
 | R1 | Q4 | BR-EXAM-04 | Accepted answers của câu SPR |
 | R1 | Q5 | BR-EXAM-05 | Đổi position 2 câu trong module chỉ bằng UPDATE `test_questions` — không thành test mới |
 | R1 | Q6 | BR-EXAM-06 | Thêm question vào module tại position cho trước |
+| R1 | Q7 | BR-EXAM-07 | Lọc câu hỏi theo domain/skill/độ khó/loại câu |
+| R1 | Q8 | BR-EXAM-08 | Tạo đề mới ở trạng thái draft (chưa đăng) |
+| R1 | Q9 | BR-EXAM-09 | Tạo một module (section) cho đề vừa tạo |
+| R1 | Q10 | BR-EXAM-10 | Thêm câu MCQ mới vào ngân hàng (câu + 4 lựa chọn + đáp án đúng) trong một transaction |
+| R1 | Q11 | BR-EXAM-11 | Thêm câu SPR mới vào ngân hàng (câu + các dạng chấp nhận tương đương) trong một transaction |
+| R1 | Q12 | BR-EXAM-12 | Đưa hai câu vừa tạo vào module mới (position 1, 2) |
+| R1 | Q13 | BR-EXAM-13 | Đăng đề: draft → published (publish guard chặn đề thiếu module/câu/đáp án) |
+| R1 | Q14 | BR-EXAM-14 | Lưu trữ đề: published → archived |
 | R2 | Q1 | BR-SCORE-01 | Tạo attempt mới |
 | R2 | Q2 | BR-SCORE-02 | Ghi đáp án MCQ |
 | R2 | Q3 | BR-SCORE-03 | Ghi đáp án SPR |
@@ -169,6 +180,14 @@ Mã `BR-EXAM-*` / `BR-SCORE-*` / `BR-USER-*` / `BR-PERS-*` ở trên là mã cũ
 | R1.Q4 | BR-EXAM-04 | BR08 |
 | R1.Q5 | BR-EXAM-05 | BR03, BR04 |
 | R1.Q6 | BR-EXAM-06 | BR04 |
+| R1.Q7 | BR-EXAM-07 | BR06 |
+| R1.Q8 | BR-EXAM-08 | BR05 |
+| R1.Q9 | BR-EXAM-09 | BR05 |
+| R1.Q10 | BR-EXAM-10 | BR06, BR07 |
+| R1.Q11 | BR-EXAM-11 | BR06, BR08 |
+| R1.Q12 | BR-EXAM-12 | BR04 |
+| R1.Q13 | BR-EXAM-13 | BR05, BR07, BR08 |
+| R1.Q14 | BR-EXAM-14 | BR05 |
 | R2.Q1 | BR-SCORE-01 | BR09 |
 | R2.Q2 | BR-SCORE-02 | BR10, BR11 (composite FK) |
 | R2.Q3 | BR-SCORE-03 | BR08, BR11 |
@@ -229,14 +248,14 @@ Kết quả chạy thử ngày 27/12 trên PostgreSQL 18:
 
 ### Thi hành ở tầng ứng dụng (schema SQL không biểu diễn được)
 
-Các ràng buộc sau **không** có trong DDL và phải do tầng ứng dụng (hoặc quy ước truy vấn đã ghi ở header R2/R3) bảo đảm — xem thêm chú thích trong header `queries/R2-attempts-scoring.sql` và `queries/R3-users-classrooms.sql`:
+Các ràng buộc sau **không** có trong DDL thuần và phải do tầng ứng dụng, quy ước truy vấn (header R2/R3) hoặc trigger kèm theo bảo đảm — xem thêm chú thích trong header `queries/R2-attempts-scoring.sql` và `queries/R3-users-classrooms.sql`:
 
-- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không (riêng luật tạo lớp ⇒ teacher đã được chặn ở tầng DB bằng trigger `trg_teacher_groups_role`, xem mục trên; R3.Q4 tự kiểm tra người được ghi danh có role `student`, R3.Q5 tự kiểm tra người giao là chủ lớp, nhưng INSERT thẳng vào bảng thì không bị chặn). Sai **loại** câu hỏi (MCQ mang text_answer, SPR mang option, options cho SPR...) thì ngược lại đã chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`.
+- **Kiểm tra role/quyền:** đối tượng thao tác có role phù hợp (thao tác trên lớp của chính mình, admin mới quản trị ngân hàng câu hỏi…). Schema chỉ lưu `user_roles`; FK `teacher_groups.teacher_id → profiles` không kiểm tra profile đó có role `teacher` hay không (riêng luật tạo lớp ⇒ teacher đã được chặn ở tầng DB bằng trigger `trg_teacher_groups_role`, xem mục trên; R3.Q4 tự kiểm tra người được ghi danh có role `student`, R3.Q5 tự kiểm tra người giao là chủ lớp, nhưng INSERT thẳng vào bảng thì không bị chặn). Sai **loại** câu hỏi (MCQ mang text_answer, SPR mang option, options cho SPR...) thì ngược lại đã chặn bằng trigger `enforce_question_type_consistency()` trong `schema.sql`. Khi đăng đề, publish guard `ensure_test_publishable()` (trigger `trg_tests_publish_guard`) chặn đề có câu chưa có đáp án — MCQ phải có correct option, SPR phải có accepted answer (insert thẳng `published` kiểu seed thì không qua guard này).
 - **Hạn nộp (deadline, BR13):** `test_group_assignments.due_date` chỉ là cột lưu hạn; cả schema lẫn ứng dụng đều không chặn nộp sau hạn. Bài nộp muộn vẫn được nhận và tính điểm, R4.Q7 chỉ không tính là đúng hạn.
-- **Vòng đời attempt (BR09):** đáp án của lượt đã nộp được khóa bằng trigger khi đã nạp `vi_attempts_scoring.sql`. Riêng `schema.sql` thì chưa chặn. Điểm và `submitted_at` trong `test_attempts` thì không có gì chặn UPDATE.
+- **Vòng đời attempt (BR09):** đáp án của lượt đã nộp được khóa bằng trigger `trg_lock_submitted_attempt_answers` khi đã nạp `vi_attempts_scoring.sql` (ngoại lệ duy nhất: INSERT dòng trống cho câu bỏ qua để R4.Q5 gắn nhãn). Riêng `schema.sql` thì chưa chặn, và điểm / `submitted_at` trong `test_attempts` chưa có trigger chặn UPDATE. **Không nạp `vi_attempts_scoring.sql` vào Supabase khi app đang dùng.**
 - **Ẩn đáp án khi đang thi** (`exam_mode`, R1.Q3): CASE trong truy vấn, không phải ràng buộc schema.
-- **Phân loại MCQ/SPR nhất quán sâu hơn `question_type`:** ví dụ câu MCQ không có SPR accepted answers — schema CHECK `question_type` và tách bảng đáp án, việc nhất quán thuộc tầng ứng dụng.
-- **Error-log dedup/`resolved` (BR15/BR16):** derived/app-level, không có bảng/cột riêng trong SQL (xem `01-BUSINESS-AND-BR.md`). **Từ vựng (BR18)** thuộc app Mongo, ngoài 17 bảng này.
+- **Phân loại MCQ/SPR nhất quán sâu hơn `question_type`:** ở mức từng thao tác ghi đã có trigger `enforce_question_type_consistency()` chặn (options/correct option chỉ cho MCQ, accepted answers chỉ cho SPR); ở mức đăng đề, publish guard chặn câu thiếu đáp án như trên.
+- **Error-log dedup/`resolved` (hành vi app):** derived/app-level, không có bảng/cột riêng trong SQL (xem `01-BUSINESS-AND-BR.md`); BR15 là luật chỉ gắn nhãn cho câu sai/bỏ trống (nay còn có trigger `trg_validate_attempt_answer_reason` trong `vi_attempts_scoring.sql` chặn gắn nhãn câu đúng), BR16 là streak suy ra. **Từ vựng (VocabDeck/VocabCard)** chỉ là ví dụ OOP trong `lib/domain/vocab`, không có bảng SQL và không thuộc BR01–BR17.
 
 ## Cách chạy bằng psql (local)
 

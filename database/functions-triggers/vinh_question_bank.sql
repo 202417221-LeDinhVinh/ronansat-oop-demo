@@ -14,9 +14,11 @@ CREATE INDEX IF NOT EXISTS idx_questions_type_difficulty
     ON questions (question_type, difficulty);
 
 -- Publish guard: không cho chuyển tests.status sang 'published' khi đề
--- chưa có module nào, hoặc chưa có câu nào được liên kết vào module
--- (trước đây một đề rỗng vẫn đăng được). Trigger chỉ chặn chiều
--- trở thành published; insert thẳng 'published' (seed) không qua trigger này.
+-- chưa có module nào, chưa có câu nào được liên kết vào module, hoặc có
+-- câu chưa có đáp án (MCQ thiếu correct option, SPR thiếu accepted answer)
+-- — trước đây một đề rỗng hay một câu thiếu đáp án vẫn đăng được. Trigger
+-- chỉ chặn chiều trở thành published; insert thẳng 'published' (seed)
+-- không qua trigger này.
 CREATE OR REPLACE FUNCTION ensure_test_publishable()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -34,6 +36,18 @@ BEGIN
             WHERE ts.test_id = NEW.id
         ) THEN
             RAISE EXCEPTION 'cannot publish test %: no question is linked to its sections', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF EXISTS (
+            SELECT 1
+            FROM test_questions tq
+            JOIN test_sections ts ON ts.id = tq.test_section_id
+            JOIN questions q ON q.id = tq.question_id
+            WHERE ts.test_id = NEW.id
+              AND NOT EXISTS (SELECT 1 FROM question_correct_options c WHERE c.question_id = q.id)
+              AND NOT EXISTS (SELECT 1 FROM question_spr_accepted_answers a WHERE a.question_id = q.id)
+        ) THEN
+            RAISE EXCEPTION 'cannot publish test %: a question has no answer key', NEW.id
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;

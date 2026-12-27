@@ -306,7 +306,8 @@ RETURNING test_section_id, question_id, position;
 -- ----------------------------------------------------------------------------
 -- R1.Q13 | BR-EXAM-13 | Đăng đề: draft -> published.
 -- Trigger trg_tests_publish_guard (functions-triggers/vinh_question_bank.sql)
--- chặn đăng khi đề chưa có module hoặc chưa có câu nào trong module.
+-- chặn đăng khi đề chưa có module, chưa có câu nào trong module, hoặc có
+-- câu chưa có đáp án (MCQ thiếu correct option, SPR thiếu accepted answer).
 -- Tham số: :test_id = '22222222-2222-2222-2222-222222222223'
 -- ----------------------------------------------------------------------------
 UPDATE tests

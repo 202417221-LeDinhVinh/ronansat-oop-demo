@@ -1,5 +1,7 @@
 # APP-QUERY-AUDIT — Mapping truy vấn Mongo hiện tại → SQL viết tay / hàm thuần
 
+> **Trạng thái (cập nhật 26/12/2026):** tài liệu này được viết **trước** khi app chuyển từ MongoDB sang Supabase (`ee2aeae`). Các file `Mongo*Repository.ts` dẫn dưới đây đã bị xóa; app hiện tại dùng `Supabase*Repository` trong `lib/infrastructure/persistence/supabase/`. Nội dung dưới đây chỉ còn giá trị lịch sử (lộ trình ánh xạ Mongo → SQL), không còn mô tả code hiện tại. Phần deliverable SQL/TS thuần (`database/schema.sql`, `database/queries/R1–R4`, `lib/database/manualQueries.ts`) vẫn còn nguyên.
+
 ## Kết luận (đọc phần này trước)
 
 - **Deliverable của phần database là bản viết tay không dùng Framework:**

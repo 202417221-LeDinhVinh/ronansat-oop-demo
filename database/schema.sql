@@ -1,5 +1,5 @@
 -- ============================================================================
--- RonanSAT - schema PostgreSQL (3NF, 17 bảng vật lý)
+-- RonanSAT - schema PostgreSQL (17 bảng vật lý; 14 đạt 3NF, 3 bảng giữ dư thừa có chủ đích — xem docs/database-design/03-ER-TO-RELATIONAL-FD.md)
 -- ============================================================================
 -- LƯU Ý QUAN TRỌNG:
 --   * File này CHỈ chứa cấu trúc (DDL). KHÔNG chứa dữ liệu thật, KHÔNG chứa
@@ -172,7 +172,7 @@ CREATE TABLE test_sections (
 
 -- ----------------------------------------------------------------------------
 -- 9. questions - ngân hàng câu hỏi (KHÔNG có section_id, KHÔNG có position).
---    Lý do 3NF: cùng một câu có thể xuất hiện trong nhiều module/đề khác nhau;
+--    Lý do không đặt section_id: cùng một câu có thể xuất hiện trong nhiều module/đề khác nhau;
 --    thứ tự (position) là thuộc tính của lần xuất hiện, không phải của câu.
 --    Vì vậy position nằm ở test_questions (bảng 10). Đổi thứ tự câu = UPDATE
 --    test_questions.position, KHÔNG tạo test mới, KHÔNG sửa questions.
@@ -236,7 +236,9 @@ CREATE TABLE question_options (
 
 -- ----------------------------------------------------------------------------
 -- 12. question_correct_options - đáp án đúng DUY NHẤT của một câu MCQ.
---     PK(question_id): mỗi MCQ đúng một đáp án đúng.
+--     PK(question_id) bảo đảm không quá một đáp án đúng; publish guard
+--     ensure_test_publishable() (cuối schema) bảo đảm khi đăng đề thì mỗi
+--     MCQ có đúng một correct option.
 --     Composite FK (question_id, option_id) -> question_options: bảo đảm
 --     đáp án đúng thực sự là một lựa chọn CỦA câu đó, không thể trỏ nhầm
 --     sang lựa chọn của câu khác.
@@ -538,8 +540,9 @@ CREATE INDEX IF NOT EXISTS idx_questions_domain_skill
 CREATE INDEX IF NOT EXISTS idx_questions_type_difficulty
     ON questions (question_type, difficulty);
 
--- Publish guard: chặn chuyển status sang 'published' khi đề chưa có module
--- hoặc chưa có câu nào liên kết (file riêng: functions-triggers/vinh_question_bank.sql).
+-- Publish guard: chặn chuyển status sang 'published' khi đề chưa có module,
+-- chưa có câu nào liên kết, hoặc có câu chưa có đáp án (MCQ thiếu correct
+-- option, SPR thiếu accepted answer). File riêng: functions-triggers/vinh_question_bank.sql.
 CREATE OR REPLACE FUNCTION ensure_test_publishable()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -557,6 +560,18 @@ BEGIN
             WHERE ts.test_id = NEW.id
         ) THEN
             RAISE EXCEPTION 'cannot publish test %: no question is linked to its sections', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF EXISTS (
+            SELECT 1
+            FROM test_questions tq
+            JOIN test_sections ts ON ts.id = tq.test_section_id
+            JOIN questions q ON q.id = tq.question_id
+            WHERE ts.test_id = NEW.id
+              AND NOT EXISTS (SELECT 1 FROM question_correct_options c WHERE c.question_id = q.id)
+              AND NOT EXISTS (SELECT 1 FROM question_spr_accepted_answers a WHERE a.question_id = q.id)
+        ) THEN
+            RAISE EXCEPTION 'cannot publish test %: a question has no answer key', NEW.id
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;

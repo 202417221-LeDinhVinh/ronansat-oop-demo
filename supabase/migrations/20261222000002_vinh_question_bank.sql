@@ -27,6 +27,18 @@ BEGIN
             RAISE EXCEPTION 'cannot publish test %: no question is linked to its sections', NEW.id
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF EXISTS (
+            SELECT 1
+            FROM test_questions tq
+            JOIN test_sections ts ON ts.id = tq.test_section_id
+            JOIN questions q ON q.id = tq.question_id
+            WHERE ts.test_id = NEW.id
+              AND NOT EXISTS (SELECT 1 FROM question_correct_options c WHERE c.question_id = q.id)
+              AND NOT EXISTS (SELECT 1 FROM question_spr_accepted_answers a WHERE a.question_id = q.id)
+        ) THEN
+            RAISE EXCEPTION 'cannot publish test %: a question has no answer key', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
     END IF;
     RETURN NEW;
 END;

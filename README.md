@@ -28,6 +28,20 @@ The ERD is joint work of all three members.
 - [Slides and report](docs/final-report/README.md) for the presentation
 - [ERD drawings](docs/database-design/02-CONCEPTUAL-ER.md) (Chen notation, [PDF](docs/database-design/er/ERD-OTAS.pdf))
 
+### Which folders belong to which course
+
+This repository holds **two** university projects:
+
+| Course | Parts |
+| --- | --- |
+| **Database Lab** (group 08, presentation 28 Dec 2026) | `database/`, `docs/database-design/`, `docs/final-report/` (slides/report), the OTAS schema in `supabase/migrations/`, and `lib/database/manualQueries.ts` |
+| **OOP lab IT3100E** (v2/v3 RonanSAT) | The Next.js app (`app/`, `components/`, `lib/domain/`, `lib/application/`, `lib/infrastructure/`, `lib/http/`), `docs/v2/`, `docs/v3/`, `docs/uml/`, `docs/screenshots/`, `slides/` |
+
+`docs/v3/TEAM-SPLIT-5-MEMBERS.md` is the OOP course's 5-member split plan — it does not apply to
+Database Lab group 08 (see [database/README.md](database/README.md#phân-công-nhóm-08)). App
+persistence is Supabase PostgreSQL; older v2-era docs (e.g. `docs/database-design/APP-QUERY-AUDIT.md`)
+describe the pre-Supabase MongoDB design and are kept as history only.
+
 ## Features
 
 | Area | Route | What it does |
@@ -41,14 +55,19 @@ The ERD is joint work of all three members.
 
 ## How to run
 
-Requirements: Node.js 20+, npm, and a Supabase project (cloud or local) holding the OTAS
-PostgreSQL schema.
+Requirements: Node.js 22.13+ (or 24), npm, and a Supabase project (cloud or local) holding the OTAS
+PostgreSQL schema. Node 22 is required because `@supabase/supabase-js` 2.x and `jsdom` (used by
+Vitest) need it; accordingly `package.json` pins `@types/node` `^22` and `engines.node >=22.13.0`
+(with `@types/node` `^20`, a fresh `npm install`/`npm ci` fails peer resolution against `vitest` 5).
 
 ```bash
 npm install
-# 1. Create a Supabase project and apply supabase/migrations/20261222000000_otas_schema.sql
-#    plus 20261222000001_visibility_and_question_type_trigger.sql
-#    (Supabase SQL Editor, or psql with SUPABASE_DB_URL).
+# 1. Create a Supabase project and apply the files in supabase/migrations/ in filename order
+#    (Supabase SQL Editor, or psql with SUPABASE_DB_URL). On a brand-new database
+#    20261222000000_otas_schema.sql alone already matches database/schema.sql; the later
+#    migrations (question-bank indexes + publish guard, answer-key publish check,
+#    classroom trigger/report) are idempotent upgrades for databases created from earlier
+#    schema versions, so applying the whole folder in order is safe either way.
 # 2. Copy .env.example to .env.local and fill in NEXT_PUBLIC_SUPABASE_URL,
 #    NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.
 npm run demo

@@ -87,7 +87,7 @@ Khi rà soát lại bản speech trước đó theo góc nhìn đứng đọc tr
 ## Phần C — Hướng dẫn Demo End-Product chi tiết từng bước
 
 ### Bước 0: Khởi động trước khi lên thuyết trình (làm sẵn từ chỗ ngồi)
-1. Mở PowerShell trong thư mục dự án `c:\Users\MHC\Desktop\ronansat-oop-demo`.
+1. Mở PowerShell trong thư mục dự án `ronansat-oop-demo` (thư mục gốc của repo).
 2. Đảm bảo cổng `3000` và `27018` đang rảnh, sau đó chạy lệnh khởi động duy nhất (không cần `npm install` lại vì `node_modules` đã có sẵn):
    ```powershell
    npm run demo
