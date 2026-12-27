@@ -65,11 +65,11 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 
 | Người nói | Slide |
 | --- | --- |
-| Vĩnh | 2–6 bài toán, 8 ERD đề thi, 14–15 ngân hàng câu hỏi, 22 dữ liệu, 25 (hai dòng cuối), 26 demo app |
+| Vĩnh | 2–6 bài toán, 8 ERD đề thi, 14–15 ngân hàng câu hỏi, 22 dữ liệu, 24 (hai dòng cuối), 25 demo app |
 | Vĩ | 9 ERD lượt thi, 12–13 các bảng và ràng buộc, 16 chấm điểm, 21 streak |
-| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 17–20 lớp học và báo cáo lớp, 24–25 index |
-| Cả nhóm | 1 mở đầu, 23 kiểm tra đúng sai, 27 phân công |
-| Dự phòng | 28 đổi yêu cầu, 29 chuẩn hóa, 30 khóa của 17 bảng, 31 xếp hạng và báo cáo, 32 cách đo index, 33 hai phiên cùng chạy. Chỉ mở khi cô hỏi |
+| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 17–20 lớp học và báo cáo lớp, 24 index |
+| Cả nhóm | 1 mở đầu, 23 kiểm tra đúng sai, 26 phân công |
+| Dự phòng | 27 đổi yêu cầu, 28 chuẩn hóa, 29 khóa của 17 bảng, 30 xếp hạng và báo cáo, 31 so sánh loại index, 32 cách đo index, 33 hai phiên cùng chạy. Chỉ mở khi cô hỏi |
 
 ### Khác gì so với bản phân công cũ
 
