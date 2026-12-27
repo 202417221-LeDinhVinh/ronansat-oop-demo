@@ -164,7 +164,7 @@ sectional_module_number: sectionalModule, // gán bằng moduleNumber khi sectio
 
 Hai lượt mẫu ở dòng 417 và 427 ghi `"full_length"`, `null`, `null`. Kết quả trên bộ nhỏ: phần dữ liệu còn lại giống hệt bản cũ, cả hai file kiểm tra đều đạt. Trên bộ lớn, Long điền `mode` bằng SQL rồi chấm lại thì cả 16.087 lượt đều khớp điểm đã lưu.
 
-Nếu sửa trước buổi báo cáo thì báo Long, vì slide 16, 24 và báo cáo mục 4.3, 5.3 đang ghi hạn chế này.
+Nếu sửa trước buổi báo cáo thì báo Long, vì slide 16 và báo cáo mục 4.3, 5.3 đang ghi hạn chế này.
 
 **`scripts/build-demo-database.ts` chưa nạp `vi_attempts_scoring.sql`.** Database dựng bằng script này chỉ có 6 trigger, trong khi slide ghi 8. Thêm một lệnh `runPsql` ngay sau file của Long, tức là sau khi nạp dữ liệu. Đã thử nạp theo thứ tự đó: `verification-checks.sql` và `long-verification-checks.sql` vẫn đạt.
 
