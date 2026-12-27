@@ -32,7 +32,10 @@ Cập nhật 27/12/2026 theo những gì đang có trong repo. Bảng này **tha
 | **BR** | BR03–BR08 | BR01, BR02, BR13, BR14, BR17 (báo cáo lớp) | BR09–BR12, BR15, BR16, BR17 (xếp hạng, báo cáo cá nhân) |
 | **Function, trigger** | `enforce_question_type_consistency` (4 trigger), `ensure_test_publishable` (1 trigger) | `trg_check_teacher_role` (1 trigger), `get_teacher_class_analytics` | `submit_and_grade_attempt`, `calc_sat_scaled_score`, `lock_submitted_attempt_answers` (1 trigger), `validate_attempt_answer_reason` (1 trigger), view `v_student_leaderboard` |
 | **Đo index** | R1.Q7 | R3.Q1, Q6, Q12, R4.Q8 | Có 2 index, chưa có script đo |
-| **Việc khác** | Script sinh dữ liệu và dựng DB demo, app Next.js và Supabase, chạy demo app | ERD, slide, báo cáo Word, thí nghiệm isolation level | |
+| **File kiểm tra** | `demo/verification-checks.sql` | `demo/long-verification-checks.sql` | `demo/vi_test_demo.sql` |
+| **Việc khác** | Script sinh dữ liệu và dựng DB demo, app Next.js và Supabase, chạy demo app | Slide, báo cáo Word, thí nghiệm isolation level | |
+
+**ERD là việc chung của cả ba người.** Khi trình bày, mỗi người giải thích hình của phần mình: Long slide 7, Vĩnh slide 8, Vĩ slide 9.
 
 Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, trigger và function lớp học, script đo index và file kiểm tra của phần mình. Vĩ sửa R2.Q4, thêm procedure, trigger, view và file kiểm tra của phần chấm điểm.
 
@@ -62,11 +65,11 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 
 | Người nói | Slide |
 | --- | --- |
-| Vĩnh | 2–6 bài toán, 8 ERD đề thi, 14–15 ngân hàng câu hỏi, 23 dữ liệu, 26 (hai dòng cuối), 28 demo app |
+| Vĩnh | 2–6 bài toán, 8 ERD đề thi, 14–15 ngân hàng câu hỏi, 22 dữ liệu, 25 (hai dòng cuối), 26 demo app |
 | Vĩ | 9 ERD lượt thi, 12–13 các bảng và ràng buộc, 16 chấm điểm, 21 streak |
-| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 17–20 lớp học và báo cáo lớp, 25–27 index và isolation level |
-| Cả nhóm | 1 mở đầu, 22 đổi yêu cầu, 24 kiểm tra đúng sai, 29 tổng kết |
-| Dự phòng | 30 chuẩn hóa, 31 khóa của 17 bảng, 32 xếp hạng và báo cáo, 33 cách đo index. Chỉ mở khi cô hỏi |
+| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 17–20 lớp học và báo cáo lớp, 24–25 index |
+| Cả nhóm | 1 mở đầu, 23 kiểm tra đúng sai, 27 phân công |
+| Dự phòng | 28 đổi yêu cầu, 29 chuẩn hóa, 30 khóa của 17 bảng, 31 xếp hạng và báo cáo, 32 cách đo index, 33 hai phiên cùng chạy. Chỉ mở khi cô hỏi |
 
 ### Khác gì so với bản phân công cũ
 

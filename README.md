@@ -18,8 +18,10 @@ The PostgreSQL part of this repository is also the Database Lab project (present
 | Member | Responsible for | Queries |
 | --- | --- | --- |
 | Vĩnh | Question bank and tests, data scripts, application | R1.Q1-Q14 |
-| Long | Users and classes, class report, ERD, slides and report | R3.Q1-Q13, R4.Q7, R4.Q8 |
+| Long | Users and classes, class report, slides and report | R3.Q1-Q13, R4.Q7, R4.Q8 |
 | Vĩ | Attempts and scoring, mistake labels, streaks, rankings | R2.Q1-Q7, R4.Q1-Q6 |
+
+The ERD is joint work of all three members.
 
 - [Full split, open work and speakers](database/README.md#phân-công-nhóm-08) (Vietnamese)
 - [Requirements of the lecturer](docs/database-design/00-TEACHER-REQUIREMENTS.md) (Vietnamese)
