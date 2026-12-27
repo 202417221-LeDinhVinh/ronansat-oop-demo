@@ -1,32 +1,23 @@
--- ============================================================================
--- Benchmark (Long): index cho phần người dùng, lớp học, thống kê lớp.
--- Yêu cầu của cô: so sánh có index và không có index, rút ra kết luận.
--- Mỗi query đo với: không index, B-tree, Hash, GiST; chạy 1 lần làm nóng rồi
--- lấy 3 lần. Mục 1 so sánh hai cách viết cùng một query.
---
--- Cách chạy: psql -v ON_ERROR_STOP=1 -f database/benchmarks/r3-classroom-index.sql
--- Phần A (mục 1-2) dùng bài làm có sẵn: chỉ có ý nghĩa trên BỘ LỚN.
--- Phần B (mục 3-5) tự sinh 20.000 học sinh và 2.000 lớp nên bộ nhỏ cũng được.
---
--- Tất cả nằm trong một transaction rồi ROLLBACK: không đổi dữ liệu, index cũ
--- còn nguyên. CHỈ chạy trên DB local: DROP INDEX khoá bảng tới lúc ROLLBACK,
--- nên không chạy trên Supabase khi app đang mở.
--- ============================================================================
+-- Đo index phần lớp học (Long)
+--   psql -v ON_ERROR_STOP=1 -f database/benchmarks/r3-classroom-index.sql
+-- Mục 1 so sánh hai cách viết một query. Các mục sau đo: không index, B-tree, Hash, GiST
+-- Mục 1, 2 dùng dữ liệu có sẵn nên phải chạy trên bộ lớn
+-- Mục 3, 4, 5 tự sinh thêm học sinh và lớp nên bộ nhỏ cũng được
+-- Lưu ý: chỉ chạy trên DB local, vì DROP INDEX khóa bảng tới lúc ROLLBACK
+-- Cuối file có ROLLBACK nên dữ liệu và index cũ còn nguyên
 \set QUIET on
 \pset pager off
 \pset footer off
 
 BEGIN;
 
--- btree_gist cho phép tạo index GiST trên cột uuid.
+-- Cần btree_gist mới tạo được GiST trên uuid, text
 SET LOCAL client_min_messages = warning;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
--- ----------------------------------------------------------------------------
 -- 0. Chuẩn bị
--- ----------------------------------------------------------------------------
 
--- Lớp có nhiều lượt nộp nhất, dùng cho phần A.
+-- Lớp có nhiều lượt nộp nhất, dùng cho mục 1, 2
 SELECT COALESCE((
     SELECT gm.group_id
     FROM group_memberships gm
@@ -38,8 +29,8 @@ SELECT COALESCE((
     LIMIT 1
 ), '00000000-0000-0000-0000-000000000000') AS real_group \gset
 
--- Các query cần đo: giống hệt trong database/queries, chỉ thay tham số.
--- target_table: bảng có index đang được thử.
+-- Các query cần đo, lấy từ database/queries, chỉ thay tham số
+-- target_table: bảng đang thử index
 CREATE TEMP TABLE bench_query (
     code         text PRIMARY KEY,
     target_table text NOT NULL,
@@ -99,8 +90,8 @@ CREATE TEMP TABLE bench_result (
     table_scan text
 );
 
--- Chạy EXPLAIN (ANALYZE, BUFFERS) 4 lần, bỏ lần đầu, ghi 3 lần sau.
--- table_scan: PostgreSQL đọc target_table bằng cách nào, có dùng index nào không.
+-- Chạy EXPLAIN (ANALYZE, BUFFERS) 4 lần, bỏ lần đầu, lấy 3 lần sau
+-- table_scan: PostgreSQL đọc target_table kiểu gì, có dùng index không
 CREATE PROCEDURE pg_temp.do_bench(p_code text, p_index text)
 LANGUAGE plpgsql
 AS $$
@@ -135,29 +126,21 @@ $$;
 
 ANALYZE;
 
--- ============================================================================
--- PHẦN A. Dữ liệu có sẵn (đo trước khi sinh thêm, để thống kê của PostgreSQL
--- phản ánh đúng cỡ lớp thật)
--- ============================================================================
+-- Phần A: dữ liệu có sẵn. Đo trước khi sinh thêm để thống kê đúng với lớp thật
 \echo '--- Table sizes: existing data ---'
 SELECT (SELECT COUNT(*) FROM profiles)          AS profiles,
        (SELECT COUNT(*) FROM teacher_groups)    AS classes,
        (SELECT COUNT(*) FROM group_memberships) AS memberships,
        (SELECT COUNT(*) FROM attempt_answers)   AS answers;
 
--- ----------------------------------------------------------------------------
--- 1. Hai cách viết "học sinh chưa nộp đề được giao"
--- ----------------------------------------------------------------------------
+-- 1. Học sinh chưa nộp (R3.Q13): NOT EXISTS và LEFT JOIN ... IS NULL
 \echo '[1/5] two ways of writing'
 CALL pg_temp.do_bench('1. Not submitted, way 1 (R3.Q13)', 'NOT EXISTS');
 CALL pg_temp.do_bench('1. Not submitted, way 2 (R3.Q13)', 'LEFT JOIN ... IS NULL');
 
--- ----------------------------------------------------------------------------
--- 2. Ba kỹ năng sai nhiều nhất của lớp (bảng attempt_answers)
--- Dòng "UNIQUE" là index repo đang có, sinh ra từ UNIQUE (attempt_id, question_id).
--- Bỏ index của vi_attempts_scoring.sql trước, nếu không thì dòng "Baseline"
--- vẫn còn một index bắt đầu bằng attempt_id. Dòng cuối của mục này đo lại nó.
--- ----------------------------------------------------------------------------
+-- 2. Ba kỹ năng sai nhiều nhất (R4.Q8), index trên attempt_answers
+-- Dòng UNIQUE là index có sẵn của UNIQUE (attempt_id, question_id)
+-- Phải bỏ index của vi_attempts_scoring.sql trước, không thì Baseline vẫn còn index trên attempt_id
 \echo '[2/5] weakest skills'
 DROP INDEX IF EXISTS idx_attempt_answers_attempt_correct;
 CALL pg_temp.do_bench('2. Weakest skills (R4.Q8)', 'UNIQUE (attempt_id, question_id)');
@@ -177,17 +160,14 @@ CREATE INDEX bm_x ON attempt_answers USING gist (attempt_id);
 CALL pg_temp.do_bench('2. Weakest skills (R4.Q8)', 'GiST attempt_id');
 DROP INDEX bm_x;
 
--- Thêm is_correct vào index: chỉ phải đọc dòng của các câu sai.
+-- Thêm is_correct thì chỉ phải đọc các câu sai
 CREATE INDEX bm_x ON attempt_answers (attempt_id, is_correct);
 CALL pg_temp.do_bench('2. Weakest skills (R4.Q8)', 'B-tree (attempt_id, is_correct)');
 DROP INDEX bm_x;
 
--- ============================================================================
--- PHẦN B. Sinh thêm dữ liệu cho các bảng lớp học
--- ============================================================================
+-- Phần B: sinh thêm dữ liệu lớp học
 
--- 400 giáo viên, 20.000 học sinh, 2.000 lớp; mỗi học sinh ở 3 lớp, nên mỗi
--- lớp có 30 học sinh và mỗi giáo viên có 5 lớp.
+-- 400 giáo viên, 20.000 học sinh, 2.000 lớp. Mỗi học sinh 3 lớp, mỗi lớp 30 học sinh
 INSERT INTO profiles (id, username, display_name, password_hash)
 SELECT md5('bm-teacher-' || g)::uuid, 'bm_teacher_' || g, 'Bench Teacher ' || g, 'x'
 FROM generate_series(1, 400) AS g
@@ -246,9 +226,7 @@ SELECT (SELECT COUNT(*) FROM profiles)          AS profiles,
        (SELECT COUNT(*) FROM group_memberships) AS memberships,
        (SELECT COUNT(*) FROM attempt_answers)   AS answers;
 
--- ----------------------------------------------------------------------------
--- 3. Tìm username không phân biệt hoa thường
--- ----------------------------------------------------------------------------
+-- 3. Tìm username không phân biệt hoa thường (R3.Q1)
 \echo '[3/5] username'
 DROP INDEX uq_profiles_username_lower;
 CALL pg_temp.do_bench('3. Find username (R3.Q1)', 'Baseline');
@@ -268,15 +246,13 @@ ANALYZE profiles;
 CALL pg_temp.do_bench('3. Find username (R3.Q1)', 'GiST LOWER(username)');
 DROP INDEX bm_x;
 
--- Index đặt trên username trong khi query viết LOWER(username).
+-- Index trên username nhưng query viết LOWER(username)
 CREATE INDEX bm_x ON profiles (username);
 ANALYZE profiles;
 CALL pg_temp.do_bench('3. Find username (R3.Q1)', 'B-tree username');
 DROP INDEX bm_x;
 
--- ----------------------------------------------------------------------------
--- 4. Các lớp của một học sinh
--- ----------------------------------------------------------------------------
+-- 4. Các lớp của một học sinh (R3.Q12)
 \echo '[4/5] classes of a student'
 DROP INDEX idx_group_memberships_user_id;
 CALL pg_temp.do_bench('4. Classes of a student (R3.Q12)', 'Baseline');
@@ -293,9 +269,7 @@ CREATE INDEX bm_x ON group_memberships USING gist (user_id);
 CALL pg_temp.do_bench('4. Classes of a student (R3.Q12)', 'GiST user_id');
 DROP INDEX bm_x;
 
--- ----------------------------------------------------------------------------
--- 5. Các lớp của một giáo viên kèm sĩ số
--- ----------------------------------------------------------------------------
+-- 5. Các lớp của một giáo viên và sĩ số (R3.Q6)
 \echo '[5/5] classes of a teacher'
 DROP INDEX idx_teacher_groups_teacher_id;
 CALL pg_temp.do_bench('5. Classes of a teacher (R3.Q6)', 'Baseline');
@@ -312,9 +286,7 @@ CREATE INDEX bm_x ON teacher_groups USING gist (teacher_id);
 CALL pg_temp.do_bench('5. Classes of a teacher (R3.Q6)', 'GiST teacher_id');
 DROP INDEX bm_x;
 
--- ----------------------------------------------------------------------------
 -- Kết quả
--- ----------------------------------------------------------------------------
 \echo
 \echo '--- Results (ms) ---'
 SELECT test_case, index_type, run1_ms, run2_ms, run3_ms,
@@ -325,6 +297,6 @@ ORDER BY stt;
 
 ROLLBACK;
 
--- ROLLBACK không trả lại chỗ trống của các dòng đã sinh, cũng không trả lại số
--- dòng ước lượng mà ANALYZE ghi vào pg_class. Dọn lại để query sau không chậm.
+-- ROLLBACK không dọn chỗ của các dòng đã sinh, số dòng do ANALYZE ghi cũng không quay lại như cũ
+-- nên phải VACUUM lại, không thì query sau bị chậm
 VACUUM (ANALYZE) profiles, user_roles, teacher_groups, group_memberships;

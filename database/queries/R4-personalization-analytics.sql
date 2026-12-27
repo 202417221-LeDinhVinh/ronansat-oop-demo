@@ -380,13 +380,10 @@ WHERE attempt_answer_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid  -- :atte
 RETURNING attempt_answer_id, reason_id;
 
 -- ----------------------------------------------------------------------------
--- R4.Q7 | BR-PERS-07 | Analytics của giáo viên cho một lớp:
--- sĩ số, tỉ lệ nộp đúng hạn (lần nộp đầu tiên <= due_date trên tổng số lượt
--- "phải nộp" = sĩ số × số test được giao), avg/max score trên các attempt
--- đã nộp của học sinh trong lớp với các test được giao cho lớp.
--- Lớp phải thuộc đúng giáo viên (:teacher_id) - sai chủ là không ra dòng.
--- Tham số: :group_id   = '66666666-6666-6666-6666-666666666666'
---          :teacher_id = '77777777-7777-7777-7777-777777777777'
+-- R4.Q7 | BR-PERS-07 | Báo cáo một lớp cho giáo viên chủ lớp
+-- Tỉ lệ đúng hạn = số bài có lần nộp đầu không trễ hạn / (sĩ số x số đề được giao)
+-- Điểm trung bình, cao nhất tính trên các lượt đã nộp của đề được giao
+-- Không phải chủ lớp thì không ra dòng nào
 -- ----------------------------------------------------------------------------
 WITH members AS (
     SELECT gm.user_id
@@ -449,10 +446,8 @@ WHERE tg.id = '66666666-6666-6666-6666-666666666666'::uuid  -- :group_id
   AND tg.teacher_id = '77777777-7777-7777-7777-777777777777'::uuid;  -- :teacher_id
 
 -- ----------------------------------------------------------------------------
--- R4.Q8 | BR-PERS-08 | 3 kỹ năng sai nhiều nhất của lớp
--- (attempt đã nộp của thành viên lớp trên các test được giao cho lớp,
--- chỉ đếm attempt_answers có is_correct = FALSE).
--- Tham số: :group_id = '66666666-6666-6666-6666-666666666666'
+-- R4.Q8 | BR-PERS-08 | 3 kỹ năng lớp sai nhiều nhất
+-- Chỉ tính lượt đã nộp của đề được giao cho lớp, đếm các câu is_correct = FALSE
 -- ----------------------------------------------------------------------------
 SELECT
     q.domain,

@@ -1,13 +1,10 @@
--- ============================================================================
--- Kiểm tra phần của Long: người dùng, lớp học, báo cáo lớp.
--- Chạy SAU khi dựng DB: schema -> dữ liệu nhỏ -> functions-triggers/*.sql.
--- Cách chạy: psql -v ON_ERROR_STOP=1 -f database/demo/long-verification-checks.sql
--- Mỗi khối DO tự kiểm tra, sai là dừng ngay. Tất cả nằm trong một transaction
--- rồi ROLLBACK nên không đổi dữ liệu.
--- ============================================================================
+-- Kiểm tra phần lớp học (Long)
+-- Chạy sau khi nạp schema, dữ liệu nhỏ và functions-triggers/*.sql:
+--   psql -v ON_ERROR_STOP=1 -f database/demo/long-verification-checks.sql
+-- Sai mục nào thì dừng ở mục đó. Cuối file có ROLLBACK nên không đổi dữ liệu
 BEGIN;
 
--- Một học sinh không có role teacher và một lớp đang có, dùng cho mục 1-3.
+-- Lấy sẵn một người không phải teacher và một lớp để thử
 CREATE TEMP TABLE chk ON COMMIT DROP AS
 SELECT
     (SELECT p.id FROM profiles p
@@ -19,7 +16,7 @@ FROM teacher_groups tg
 ORDER BY tg.created_at, tg.id
 LIMIT 1;
 
--- 1. BR14: học sinh không tạo được lớp.
+-- 1. BR14: học sinh tạo lớp thì bị chặn
 DO $$
 BEGIN
     INSERT INTO teacher_groups (teacher_id, name) SELECT student_id, 'must fail' FROM chk;
@@ -27,7 +24,7 @@ BEGIN
 EXCEPTION WHEN check_violation THEN NULL;
 END $$;
 
--- 2. BR14: không chuyển được lớp đang có sang cho học sinh.
+-- 2. BR14: chuyển lớp sang cho học sinh cũng bị chặn
 DO $$
 BEGIN
     UPDATE teacher_groups tg SET teacher_id = chk.student_id FROM chk WHERE tg.id = chk.group_id;
@@ -35,8 +32,8 @@ BEGIN
 EXCEPTION WHEN check_violation THEN NULL;
 END $$;
 
--- 3. Thu hồi role teacher (R3.Q8): lớp vẫn còn và vẫn đổi tên được, vì trigger
---    chỉ chạy khi câu UPDATE gán teacher_id. Đây là lựa chọn của nhóm.
+-- 3. Thu hồi role teacher (R3.Q8) thì lớp vẫn còn và vẫn đổi tên được
+-- Nhóm chấp nhận trường hợp này
 DO $$
 DECLARE n int;
 BEGIN
@@ -49,7 +46,7 @@ BEGIN
     SELECT chk.teacher_id, r.id FROM chk JOIN roles r ON r.name = 'teacher';
 END $$;
 
--- 4. BR01: username chỉ khác hoa thường thì bị chặn.
+-- 4. BR01: username chỉ khác hoa thường thì bị chặn
 DO $$
 BEGIN
     INSERT INTO profiles (username, display_name, password_hash)
@@ -59,7 +56,7 @@ BEGIN
 EXCEPTION WHEN unique_violation THEN NULL;
 END $$;
 
--- 5. R3.Q10: không phải chủ lớp thì không đổi được hạn nộp.
+-- 5. R3.Q10: không phải chủ lớp thì không đổi được hạn nộp
 DO $$
 DECLARE n int;
 BEGIN
@@ -70,8 +67,8 @@ BEGIN
     ASSERT n = 0, format('a user who owns no class changed %s deadlines', n);
 END $$;
 
--- 6. Function báo cáo lớp khớp với cách tính thứ hai, trên MỌI lớp.
---    Cách này đi từ từng cặp (học sinh, đề được giao) thay vì dùng CTE của function.
+-- 6. So function báo cáo lớp với một cách tính khác, trên tất cả các lớp
+-- Cách này tính theo từng cặp (học sinh, đề được giao)
 DO $$
 DECLARE n int; total int;
 BEGIN
@@ -109,7 +106,7 @@ BEGIN
     ASSERT n = 0, format('class report differs from second computation for %s of %s classes', n, total);
 END $$;
 
--- 7. Gọi function với người không phải chủ lớp thì nhận NULL.
+-- 7. Không phải chủ lớp thì function trả về NULL
 DO $$
 DECLARE n int;
 BEGIN
@@ -119,7 +116,7 @@ BEGIN
     ASSERT n = 0, format('%s class reports returned to a user who is not the owner', n);
 END $$;
 
--- 8. R3.Q13: NOT EXISTS và LEFT JOIN ... IS NULL cho cùng kết quả trên mọi lớp.
+-- 8. R3.Q13: NOT EXISTS và LEFT JOIN ... IS NULL phải ra giống nhau
 DO $$
 DECLARE n int;
 BEGIN
@@ -143,8 +140,7 @@ BEGIN
     ASSERT n = 0, format('two ways of writing R3.Q13 differ in %s rows', n);
 END $$;
 
--- 9. R3.Q4: người không có role student thì ghi danh 0 dòng, có role thì 1 dòng,
---    ghi danh lại thì 0 dòng.
+-- 9. R3.Q4: chưa có role student thì 0 dòng, có rồi thì 1 dòng, thêm lại thì 0 dòng
 DO $$
 DECLARE u uuid; n int; expected int;
 BEGIN
@@ -163,8 +159,7 @@ BEGIN
     END LOOP;
 END $$;
 
--- 10. R3.Q5: người không phải chủ lớp giao đề thì 0 dòng, chủ lớp thì 1 dòng,
---     giao lại cùng đề thì 0 dòng.
+-- 10. R3.Q5: không phải chủ lớp thì 0 dòng, chủ lớp thì 1 dòng, giao lại thì 0 dòng
 DO $$
 DECLARE t uuid; n int; step record;
 BEGIN

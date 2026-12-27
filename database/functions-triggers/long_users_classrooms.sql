@@ -1,21 +1,11 @@
--- ============================================================================
--- Long (Group 08): trigger "chỉ teacher được làm chủ lớp" + function báo cáo lớp.
--- File riêng của Long theo quy ước nhóm (mỗi người một file function/trigger).
--- Chạy sau database/schema.sql; chạy lại nhiều lần không lỗi.
--- Cách chạy: psql -v ON_ERROR_STOP=1 -f database/functions-triggers/long_users_classrooms.sql
--- ============================================================================
+-- Trigger và function phần lớp học (Long)
+-- Chạy sau schema.sql, chạy lại nhiều lần được:
+--   psql -v ON_ERROR_STOP=1 -f database/functions-triggers/long_users_classrooms.sql
 
--- ----------------------------------------------------------------------------
--- 1. Trigger | BR14 | Chỉ user có role teacher mới được làm chủ lớp.
--- Vì sao không dùng ràng buộc có sẵn:
---   * FK teacher_id -> profiles chỉ bảo đảm người đó tồn tại;
---   * CHECK của PostgreSQL không cho truy vấn con, mà luật này phải nhìn
---     sang bảng user_roles.
--- BEFORE: chặn trước khi dòng được ghi. UPDATE OF teacher_id: chỉ chạy khi
--- câu UPDATE có gán teacher_id, nên đổi tên lớp (R3.Q9) không tốn thêm gì.
--- Giới hạn: trigger chỉ canh bảng teacher_groups. Thu hồi role teacher
--- (R3.Q8) của người đang có lớp thì lớp vẫn còn.
--- ----------------------------------------------------------------------------
+-- 1. BR14: chỉ teacher mới được làm chủ lớp
+-- FK chỉ biết user có tồn tại, còn CHECK không cho viết subquery để đọc user_roles, nên phải dùng trigger
+-- UPDATE OF teacher_id: chỉ đổi tên lớp thì trigger không chạy
+-- Lưu ý: người đang có lớp mà bị thu hồi role teacher (R3.Q8) thì lớp vẫn còn, trigger này không chặn
 CREATE OR REPLACE FUNCTION trg_check_teacher_role()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -40,24 +30,15 @@ CREATE TRIGGER trg_teacher_groups_role
     BEFORE INSERT OR UPDATE OF teacher_id ON teacher_groups
     FOR EACH ROW EXECUTE FUNCTION trg_check_teacher_role();
 
--- ----------------------------------------------------------------------------
--- 2. Function | BR17, BR13 | Báo cáo một lớp cho giáo viên chủ lớp.
--- Gộp R4.Q7 (sĩ số, tỉ lệ đúng hạn, điểm) và R4.Q8 (3 kỹ năng sai nhiều
--- nhất) thành một lời gọi có tham số, trả về một giá trị jsonb.
--- Gọi sai giáo viên hoặc sai lớp: trả về NULL.
--- STABLE: function chỉ đọc dữ liệu, không ghi.
--- Ví dụ:
+-- 2. BR17, BR13: báo cáo một lớp cho giáo viên, gộp R4.Q7 và R4.Q8, trả về jsonb
+-- Sai lớp hoặc không phải chủ lớp thì trả về NULL
+--   subs: các lượt đã nộp của học sinh trong lớp, chỉ lấy đề được giao
+--   first_sub: lần nộp đầu của mỗi học sinh với mỗi đề, để xét đúng hạn
+--   weak: 3 kỹ năng sai nhiều nhất
+-- Thử:
 --   SELECT jsonb_pretty(get_teacher_class_analytics(
 --       '66666666-6666-6666-6666-666666666666',   -- p_group_id
 --       '77777777-7777-7777-7777-777777777777')); -- p_teacher_id
---
--- Các bước (mỗi CTE một bước):
---   members     : học sinh của lớp
---   assignments : đề được giao cho lớp, kèm hạn nộp
---   subs        : lượt đã nộp của đúng những học sinh và đề đó
---   first_sub   : lần nộp đầu của mỗi học sinh với mỗi đề (để xét đúng hạn)
---   weak        : 3 kỹ năng có nhiều câu sai nhất
--- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION get_teacher_class_analytics(
     p_group_id   uuid,
     p_teacher_id uuid
