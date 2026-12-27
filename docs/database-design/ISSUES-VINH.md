@@ -76,7 +76,7 @@ npm error peerOptional @types/node@"^22.0.0 || >=24.0.0" from vitest@5.1.0
 
 ### 3. Tài liệu chuẩn hóa nói khác slide
 
-[03-ER-TO-RELATIONAL-FD.md](03-ER-TO-RELATIONAL-FD.md) kết luận cả 17 bảng đạt 3NF. Slide 13, slide 31 và báo cáo nói 14 bảng đạt, 3 bảng còn dư thừa có chủ đích. Cô đọc cả hai sẽ hỏi.
+[03-ER-TO-RELATIONAL-FD.md](03-ER-TO-RELATIONAL-FD.md) kết luận cả 17 bảng đạt 3NF. Slide 30, slide 31 và báo cáo nói 14 bảng đạt, 3 bảng còn dư thừa có chủ đích. Cô đọc cả hai sẽ hỏi.
 
 | Bảng | Dòng trong file | Vì sao chưa đạt |
 | --- | --- | --- |
@@ -107,9 +107,9 @@ Bảng file ở đầu `database/README.md` cũng thiếu `vinh_question_bank.sq
 
 ### 5. Xác nhận phân công và slide
 
-- Bảng phân công và slide đề xuất nằm trong [database/README.md](../../database/README.md#phân-công-nhóm-08). Slide đề xuất cho bạn: 2–6, 9, 15–16, 24, 27 (hai dòng cuối), 29.
-- Slide và báo cáo nằm trong [docs/final-report](../final-report/README.md). Bản trên repo không có ghi chú nói, cần thì hỏi Long.
-- Bạn chạy demo app ở slide 29. Nhớ chạy thử từ đầu đến cuối trên đúng máy sẽ mang đi.
+- Bảng phân công và slide đề xuất nằm trong [database/README.md](../../database/README.md#phân-công-nhóm-08). Slide đề xuất cho bạn: 2–6, 8, 14–15, 23, 26 (hai dòng cuối), 28.
+- Slide và báo cáo nằm trong [docs/final-report](../final-report/README.md). File PPTX có sẵn ghi chú nói cho từng slide.
+- Bạn chạy demo app ở slide 28. Nhớ chạy thử từ đầu đến cuối trên đúng máy sẽ mang đi.
 
 ## Nếu kịp
 
@@ -164,7 +164,7 @@ sectional_module_number: sectionalModule, // gán bằng moduleNumber khi sectio
 
 Hai lượt mẫu ở dòng 417 và 427 ghi `"full_length"`, `null`, `null`. Kết quả trên bộ nhỏ: phần dữ liệu còn lại giống hệt bản cũ, cả hai file kiểm tra đều đạt. Trên bộ lớn, Long điền `mode` bằng SQL rồi chấm lại thì cả 16.087 lượt đều khớp điểm đã lưu.
 
-Nếu sửa trước buổi báo cáo thì báo Long, vì slide 17, 25, 30 và báo cáo mục 4.3, 5.3 đang ghi hạn chế này.
+Nếu sửa trước buổi báo cáo thì báo Long, vì slide 16, 24 và báo cáo mục 4.3, 5.3 đang ghi hạn chế này.
 
 **`scripts/build-demo-database.ts` chưa nạp `vi_attempts_scoring.sql`.** Database dựng bằng script này chỉ có 6 trigger, trong khi slide ghi 8. Thêm một lệnh `runPsql` ngay sau file của Long, tức là sau khi nạp dữ liệu. Đã thử nạp theo thứ tự đó: `verification-checks.sql` và `long-verification-checks.sql` vẫn đạt.
 
@@ -174,7 +174,7 @@ Slide và báo cáo dẫn số liệu lấy từ script sinh dữ liệu hiện 
 
 - bộ lớn có 1.452.859 câu trả lời và 3.894 lớp;
 - lớp `Local Class 1` có 9 học sinh, 3 bạn chưa nộp, tỉ lệ đúng hạn 0,1111;
-- thời gian đo index ở slide 26, 27.
+- thời gian đo index ở slide 25, 26.
 
 Hạn chế đã biết là lớp trong bộ lớn quá nhỏ, trung bình 1,9 học sinh. Báo cáo đã ghi hạn chế này, để sau buổi báo cáo hãy sửa.
 

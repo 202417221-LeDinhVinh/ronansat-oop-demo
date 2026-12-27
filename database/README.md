@@ -62,10 +62,11 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 
 | Người nói | Slide |
 | --- | --- |
-| Vĩnh | 2–6 bài toán, 9 ERD đề thi, 15–16 ngân hàng câu hỏi, 24 dữ liệu, 27 (hai dòng cuối), 29 demo app |
-| Vĩ | 10 ERD lượt thi, 11–14 từ ERD sang bảng, 17 chấm điểm, 22 streak |
-| Long | 7–8 ERD, 18–21 lớp học và báo cáo lớp, 26–28 index và isolation level |
-| Cả nhóm | 1 mở đầu, 23 đổi yêu cầu, 25 kiểm tra đúng sai, 30 tổng kết |
+| Vĩnh | 2–6 bài toán, 8 ERD đề thi, 14–15 ngân hàng câu hỏi, 23 dữ liệu, 26 (hai dòng cuối), 28 demo app |
+| Vĩ | 9 ERD lượt thi, 12–13 các bảng và ràng buộc, 16 chấm điểm, 21 streak |
+| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 17–20 lớp học và báo cáo lớp, 25–27 index và isolation level |
+| Cả nhóm | 1 mở đầu, 22 đổi yêu cầu, 24 kiểm tra đúng sai, 29 tổng kết |
+| Dự phòng | 30 chuẩn hóa, 31 khóa của 17 bảng, 32 xếp hạng và báo cáo, 33 cách đo index. Chỉ mở khi cô hỏi |
 
 ### Khác gì so với bản phân công cũ
 
@@ -76,7 +77,7 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 | Trigger tự chấm điểm và trigger cập nhật streak | Không có. Chấm điểm bằng R2.Q4 hoặc procedure `submit_and_grade_attempt`, streak tính bằng R4.Q1 |
 | Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng. View có rồi, kết quả giống R4.Q3 |
 | Vĩnh viết toàn bộ trigger và function | Mỗi người có file riêng trong `functions-triggers/` |
-| Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Vĩ nói cả ánh xạ ER và chuẩn hóa. Long nói phần lớp học, báo cáo lớp và đo index |
+| Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Long nói phần ánh xạ ER, lớp học, báo cáo lớp và đo index. Chuẩn hóa chuyển xuống slide dự phòng |
 
 File `docs/v3/TEAM-SPLIT-5-MEMBERS.md` là phân công của môn OOP, không áp dụng cho Database Lab.
 
