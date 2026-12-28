@@ -71,7 +71,7 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 | Vĩnh | 1–3 mở đầu, bài toán & **demo sản phẩm trực tiếp** (từ PDF leak sang RonanSAT), 4–6 đối tượng/luồng/BR, 8 ERD đề thi, 14–16 ngân hàng câu hỏi (42 query, **kỹ thuật SQL đặc sắc R1**, 5 trigger), 23 dữ liệu kiểm thử, 25 (2 dòng cuối) index R1.Q7, 27 đối chiếu đề cương IT3292E |
 | Vĩ | 9 ERD lượt thi, 12–13 các bảng và ràng buộc, 17 chấm điểm, 22 streak |
 | Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 18–21 lớp học và báo cáo lớp, 25 (6 dòng đầu) index |
-| Cả nhóm | 24 kiểm tra đúng sai (10/10 chặn, 9/9 kiểm tra), 26 demo SQL trực tiếp (Long & Vĩ; Vĩnh sẵn sàng R1 tùy chọn), 28 phân công |
+| Cả nhóm | 24 kiểm tra đúng sai (10/10 chặn, 9/9 kiểm tra), 26 demo SQL trực tiếp trên pgAdmin 4 (Vĩnh demo R1 trước ngay sau Slide 25, rồi tới Long & Vĩ), 28 phân công |
 | Dự phòng | 29 sửa sau góp ý lần 1, 30 đổi yêu cầu, 31 xếp hạng và báo cáo, 32 cách đo index. Chỉ mở khi cô hỏi |
 
 ### Khác gì so với bản phân công cũ
