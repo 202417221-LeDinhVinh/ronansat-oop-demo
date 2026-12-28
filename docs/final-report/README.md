@@ -7,7 +7,7 @@ Presentation on 28 December 2026. Version of 28 December 2026.
 | Slides (36) | [PDF](OTAS-Final-Report.pdf) | [PPTX](OTAS-Final-Report.pptx) |
 | Report (13 pages) | [PDF](OTAS-Report.pdf) | [DOCX](OTAS-Report.docx) |
 
-The PPTX has the speaker notes, in Vietnamese. The PDF shows only the slides. These public copies have
+The PPTX has the speaker notes, in English. The PDF shows only the slides. These public copies have
 no student IDs.
 
 Changes in the 36-slide presentation deck (28 December 2026):
