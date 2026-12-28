@@ -74,24 +74,24 @@ Bộ kịch bản này khớp **100% với bộ 36 slide mới** (`docs/final-re
 > Đó là lý do tụi em xây **RonanSAT**, chạy bằng Next.js và kết nối trực tiếp xuống **PostgreSQL trên Supabase** theo đúng lược đồ 17 bảng OTAS. Em xin đi nhanh qua trọn bộ 6 khu vực tính năng của sản phẩm:
 >
 > `[Hành động 1 — Trang chủ / (Home Dashboard)]`
-> Đầu tiên là **Home Dashboard**: học sinh nhìn ngay được điểm gần nhất, điểm cao nhất, biểu đồ sparkline xu hướng điểm, hoạt động luyện tập trong tuần và số câu sai đang chờ ôn lại. Mọi con số đều được tổng hợp trực tiếp từ lịch sử làm bài trong database.
+> Đầu tiên là **Home Dashboard**: học sinh nhìn ngay được điểm gần nhất, điểm cao nhất, biểu đồ xu hướng điểm, hoạt động luyện tập trong tuần và số câu sai đang chờ ôn lại. Mọi con số đều được tổng hợp trực tiếp từ lịch sử làm bài trong database.
 >
 > `[Hành động 2 — Thư viện /practice]`
-> Sang trang **Practice Library**: ở đây chia hai chế độ rất sát thực tế ôn thi là **Full-length** — làm trọn 4 module liên tiếp đúng thời gian thi thật — và **Sectional** — luyện riêng từng section hoặc từng module để cày điểm yếu. Các đề xuất hiện ở đây chính là những đề có `status = 'published'` và `visibility = 'public'` trong bảng `tests`.
+> Sang trang **Practice Library**: ở đây chia hai chế độ rất sát thực tế ôn thi là **Full-length** — làm trọn 4 module liên tiếp đúng thời gian thi thật — và **Sectional** — luyện riêng từng section hoặc từng module để cày điểm yếu. Dữ liệu đề và module được tải trực tiếp từ bảng `tests` và `test_sections`.
 >
 > `[Hành động 3 — Phòng thi /test/[id]: mở 1 module, chỉ R&W chia đôi passage, Desmos ở Math, mark-for-review, navigator; làm thử 1 câu MCQ và 1 câu SPR ví dụ 0.5 hoặc 1/2]`
 > Đây là **Phòng thi mô phỏng Bluebook**: giao diện sạch tuyệt đối, không một watermark nào gây nhiễu. Với Reading & Writing thì màn hình chia đôi — một bên đoạn văn, một bên câu hỏi. Sang phần Math có sẵn **máy tính Desmos** nhúng ngay trong phòng thi. Học sinh có đồng hồ đếm ngược theo từng module, bảng điều hướng câu hỏi, và nút **Mark for review** để đánh dấu câu phân vân quay lại sau.
-> Ở đây có đủ hai dạng câu hỏi của Digital SAT: câu **trắc nghiệm MCQ** — chọn một phương án, và điều rất quan trọng về bảo mật là **lúc đang thi đáp án đúng thậm chí không rời khỏi SQL**, nên học sinh có mở DevTools F12 cũng không thấy đáp án. Còn với câu **tự điền số SPR**, học sinh gõ `0.5`, `.5` hay `1/2` đều được so khớp theo **giá trị số học tương đương** chứ không so chuỗi cứng.
+> Ở đây có đủ hai dạng câu hỏi của Digital SAT: câu **trắc nghiệm MCQ** — chọn một phương án, và khi đang thi thì **API đề thi chủ động lược bỏ đáp án đúng** (còn ở tầng SQL thuần thì câu `R1.Q3` minh họa cách chặn luôn từ trong DB nhờ cờ `exam_mode`). Còn với câu **tự điền số SPR**, học sinh gõ `0.5`, `.5` hay `1/2` đều được so khớp theo **giá trị số học tương đương** chứ không so chuỗi cứng.
 >
 > `[Hành động 4 — Bấm Nộp bài → /results/[id] và bấm mở popup xem lại 1 câu]`
 > Em bấm nộp bài nhé — điểm quy đổi (thang **400–1600** cho Full-length hoặc **200–800** cho Sectional) xuất hiện ngay lập tức. Ở trang **Results chi tiết**, tụi em có số câu đúng từng module, lưới phân màu câu đúng — sai — bỏ trống, và bấm vào bất kỳ câu nào cũng mở ra popup so sánh đáp án của mình, đáp án đúng kèm lời giải chi tiết.
 >
 > `[Hành động 5 — Mở /error-log: lọc câu sai, gắn 1 nhãn lý do + note, bấm Retry → mở /statistics]`
-> Toàn bộ câu sai hoặc bỏ trống sẽ chảy sang **Error Log**. Học sinh lọc được theo section, domain, skill, lý do sai hay trạng thái; tự gắn nhãn lý do như đọc nhầm đề hoặc thiếu kiến thức, ghi chú cách rút kinh nghiệm, và có thể bấm **Retry làm lại ngay tại chỗ** — làm đúng lại thì mục đó tự chuyển sang `resolved`.
+> Toàn bộ câu sai hoặc bỏ trống sẽ chảy sang **Error Log**. Học sinh lọc được theo section, domain, skill, lý do sai hay trạng thái; tự gắn nhãn lý do như đọc nhầm đề hoặc thiếu kiến thức, ghi chú cách rút kinh nghiệm, và có thể bấm **làm lại câu sai ngay tại chỗ** — làm đúng lại thì mục đó tự chuyển sang `resolved`.
 > Tiếp theo là trang **Statistics**: tách riêng xu hướng điểm **Full-length (400–1600)** và **Sectional (200–800)** để khỏi làm méo biểu đồ, độ chính xác theo từng domain và skill, bản đồ nhiệt **12 tuần luyện tập**, phân bổ độ khó, khung giờ hay học và danh sách kỹ năng mạnh nhất — yếu nhất.
 >
 > `[Hành động 6 — Mở nhanh /settings rồi chuyển sang Cửa sổ ẩn danh đăng nhập admin@ronansat.com → vào /admin]`
-> Ngoài trang **Settings** quản lý hồ sơ, ở góc nhìn **Admin Studio**, quản trị viên có dashboard tổng quan, CRUD đề thi theo vòng đời `draft → published → archived`, trình soạn câu hỏi **MCQ/SPR** (kể cả công thức LaTeX KaTeX và hình minh họa), và bảng phân quyền người dùng. Mọi quyền truy cập admin đều được kiểm tra ở phía server tại tầng controller chứ không chỉ ẩn nút trên giao diện.
+> Ngoài trang **Settings** quản lý hồ sơ, ở góc nhìn **Admin Studio**, quản trị viên có dashboard tổng quan, CRUD đề thi, trình soạn câu hỏi **MCQ/SPR** (kể cả công thức toán KaTeX và hình minh họa), và bảng phân quyền người dùng. Mọi quyền truy cập admin đều được kiểm tra ở phía server tại tầng controller chứ không chỉ ẩn nút trên giao diện. *(Còn vòng đời `draft → published → archived` của đề được hiện thực và khóa bằng trigger ở tầng SQL trong `R1.Q8, Q13, Q14`.)*
 >
 > Riêng phần quản lý lớp học của giáo viên thì ứng dụng demo chưa dựng UI riêng, nên lát nữa tới Slide 27 bạn Long sẽ demo trực tiếp bằng SQL trên PostgreSQL. Còn bây giờ, tụi em quay lại phần trọng tâm của môn học: **phân tích nghiệp vụ, thiết kế CSDL và các kỹ thuật SQL/trigger đằng sau sản phẩm vừa rồi**.
 
@@ -150,21 +150,21 @@ Bộ kịch bản này khớp **100% với bộ 36 slide mới** (`docs/final-re
 > `[Slide 16]` Trong 14 câu `R1.Q1–Q14`, tụi em không viết CRUD kiểu cho có mà cố tình xử lý triệt để các tình huống biên ngay trong SQL. Em xin nhấn vào **5 điểm thú vị và độc đáo nhất**:
 >
 > **Một — `R1.Q1` dùng `LEFT JOIN` kép kèm `COUNT(tq.question_id)` thay vì `INNER JOIN` và `COUNT(*)`.**
-> Tại sao lại thiết kế như vậy? Vì khi admin vừa tạo một đề `published` mới hoặc thêm một module còn trống **0 câu hỏi**, nếu dùng `INNER JOIN` thì đề hay module 0 câu đó sẽ bị **lọc bay mất luôn** khỏi danh sách, không còn hiển thị để quản trị viên thấy mà bổ sung câu hỏi! Dùng `LEFT JOIN` sẽ giữ lại tất cả các đề và các module. Nhưng có một cái bẫy rất dễ dính khi dùng `LEFT JOIN`: một module rỗng vẫn sinh ra 1 dòng có `tq.question_id = NULL`. Nếu ai quen tay viết `COUNT(*)` thì nó sẽ đếm thành **1 câu** — sai hoàn toàn! Phải viết **`COUNT(tq.question_id)`** thì SQL mới bỏ qua `NULL` và trả đúng **`0`**.
+> Tại sao lại thiết kế như vậy? Vì khi một đề có thêm một module mới còn trống **0 câu hỏi**, nếu dùng `INNER JOIN` thì module 0 câu đó sẽ bị **lọc bỏ mất luôn** khỏi danh sách! Dùng `LEFT JOIN` sẽ giữ lại tất cả các đề và các module. Nhưng có một cái bẫy rất dễ dính khi dùng `LEFT JOIN`: một module rỗng vẫn sinh ra 1 dòng có `tq.question_id = NULL`. Nếu ai quen tay viết `COUNT(*)` thì nó sẽ đếm thành **1 câu** — sai hoàn toàn! Phải viết **`COUNT(tq.question_id)`** thì SQL mới bỏ qua `NULL` và trả đúng **`0`**.
 >
 > **Hai — `R1.Q3` ẩn đáp án đúng ngay trong câu lệnh `SELECT` bằng cờ `:exam_mode`.**
-> Tụi em đặt điều kiện `AND NOT p.exam_mode` **ngay trong mệnh đề `ON` của `LEFT JOIN question_correct_options`**, kết hợp `CASE WHEN p.exam_mode THEN NULL`. Nghĩa là khi học sinh đang thi thật, database **thậm chí không nối bảng đáp án đúng**. So với việc lấy hết về backend rồi ẩn ở giao diện, cách này chặn rò rỉ từ gốc — học sinh có bật DevTools soi Network JSON cũng không bao giờ thấy đáp án.
+> Tụi em đặt điều kiện `AND NOT p.exam_mode` **ngay trong mệnh đề `ON` của `LEFT JOIN question_correct_options`**, kết hợp `CASE WHEN p.exam_mode THEN NULL`. Nghĩa là khi học sinh đang thi thật, database **thậm chí không nối bảng đáp án đúng** — đáp án không rời khỏi PostgreSQL.
 >
 > **Ba — `R1.Q5` hoán đổi vị trí `position` của 2 câu hỏi bằng transaction 2 bước.**
 > Đây chính là minh họa trực tiếp cho BR03/BR04: đổi thứ tự câu không tạo đề mới. Nhưng nếu mình viết một câu `UPDATE ... CASE` đổi trực tiếp vị trí `1 ↔ 2` thì PostgreSQL sẽ **báo lỗi trùng `UNIQUE (test_section_id, position)` ngay tức thì**, vì ràng buộc này không khai báo `DEFERRABLE` nên kiểm tra ngay từng dòng; còn gán tạm `-1` thì lại bị `CHECK (position > 0)` chặn. Tụi em giải quyết giống như **tráo nước giữa hai cái cốc qua một chỗ trống thứ ba**: bọc trong **`BEGIN ... COMMIT`**, bước 1 đẩy tạm cả hai câu lên trên mức `MAX(position) + 1` (ví dụ module 27 câu thì đẩy tạm lên 29 và 30, chắc chắn không đụng ai), bước 2 mới dùng `UPDATE ... CASE` gán chéo lại vị trí gốc `1 ↔ 2`. Nếu bước 2 lỗi thì bước 1 tự `ROLLBACK` sạch — không bao giờ để lại câu lơ lửng ở vị trí 29.
 >
 > **Bốn — `R1.Q10` và `R1.Q11` thêm câu hỏi đa bảng trong 1 transaction + Composite FK.**
-> Tạo câu MCQ phải ghi cả 3 bảng (`questions`, `question_options`, `question_correct_options`); tạo câu SPR ghi 2 bảng (`questions`, `question_spr_accepted_answers`). Bọc trong `BEGIN ... COMMIT` để đảm bảo **Atomicity**: hoặc xong trọn gói, hoặc không có gì — không bao giờ lọt ra câu MCQ cụt mất đáp án đúng. Đồng thời Composite FK `(question_id, option_id)` ở tầng schema chặn luôn lỗi trỏ nhầm đáp án đúng sang option của câu hỏi khác.
+> Tạo câu MCQ phải ghi cả 3 bảng (`questions`, `question_options`, `question_correct_options`); tạo câu SPR ghi 2 bảng (`questions`, `question_spr_accepted_answers`). Bọc trong `BEGIN ... COMMIT` để đảm bảo **Atomicity**: hoặc xong trọn gói, hoặc không có gì — không bao giờ để lại câu MCQ thiếu lựa chọn hoặc thiếu đáp án đúng. Đồng thời Composite FK `(question_id, option_id)` ở tầng schema chặn luôn lỗi trỏ nhầm đáp án đúng sang option của câu hỏi khác.
 >
-> **Năm — `R1.Q14` lưu trữ mềm (`archived`) thay vì `DELETE` cứng.**
+> **Năm — `R1.Q14` lưu trữ bằng `status = 'archived'` thay vì `DELETE` cứng.**
 > Trong schema tụi em áp rõ 3 chính sách `ON DELETE`: `CASCADE` cho dữ liệu con sở hữu hoàn toàn (như xóa đề thì xóa module), `SET NULL` cho chủ sở hữu mềm (`tests.owner_user_id`), và **`RESTRICT` cho lịch sử thi** (`test_attempts.test_id`). Nên một đề đã có học sinh thi thì không thể `DELETE` — muốn gỡ khỏi thư viện luyện tập thì `R1.Q14` chỉ chuyển `status = 'archived'`, đề tự biến mất khỏi `R1.Q1` nhưng điểm cũ và streak của học sinh vẫn nguyên vẹn.
 >
-> Tư duy chung của phần R1 này là: **đẩy tính đúng đắn, xử lý biên 0 dòng, chống lộ đáp án và tính nguyên tử xuống ngay tầng SQL và ràng buộc**, thay vì vá víu ở giao diện.
+> Tư duy chung của phần R1 này là: **xử lý nhóm 0 dòng, giấu đáp án, hoán đổi nguyên tử và bảo vệ lịch sử ngay ở tầng SQL và ràng buộc**, thay vì chỉ trông chờ vào tầng ứng dụng.
 
 #### Slide 17 — 5 Trigger PL/pgSQL bảo vệ ngân hàng câu hỏi
 > `[Slide 17]` Tiếp theo là tầng bảo vệ chủ động bằng trigger. Tụi em luôn tuân thủ nguyên tắc của môn học: **ưu tiên dùng constraint có sẵn trước** (`PK`, `UNIQUE`, `FK`, `CHECK`), và chỉ viết trigger khi luật bắt buộc phải **nhìn sang bảng khác** — vì `CHECK` trong PostgreSQL chỉ nhìn được một dòng đang ghi và **không cho phép viết subquery**.
@@ -213,19 +213,19 @@ Bộ kịch bản này khớp **100% với bộ 36 slide mới** (`docs/final-re
 
 #### Slide 27 — Demo SQL trực tiếp (Long & Vĩ demo; Vĩnh đứng sẵn dự phòng)
 `[Long & Vĩ chạy 5 bước SQL trên psql (~2 phút). Nếu cô đòi xem thêm R1, Vĩnh mở psql chạy ngay:]`
-- Kiểm tra `R1.Q1`: tạo tạm 1 đề `published` có 1 module 0 câu → thấy vẫn hiện ra với `question_count = 0` (nhờ `LEFT JOIN` + `COUNT(tq.question_id)`).
+- Kiểm tra `R1.Q1`: thêm tạm 1 module mới còn 0 câu vào một đề `published` → thấy module đó vẫn hiện ra với `question_count = 0` (nhờ `LEFT JOIN` + `COUNT(tq.question_id)`).
 - Kiểm tra `R1.Q5`: đổi vị trí câu 1 ↔ 2 trong transaction 2 bước → `tests.id` không đổi.
 - Chạy `psql -v ON_ERROR_STOP=1 -f database/demo/verification-checks.sql` → in ra `verification-checks: ALL ASSERTIONS PASSED` (9/9).
 
-#### Slide 28 — Đối chiếu toàn bộ đề cương IT3292E áp dụng trong OTAS
+#### Slide 28 — Đối chiếu toàn bộ đề cương IT3292E / IT3290E áp dụng trong OTAS
 > `[Slide 28 — nhận lại mic sau demo SQL]`
-> Trước khi kết thúc, em xin chiếu một slide tổng hợp nhanh để đối chiếu **trọn bộ 8 chương đề cương môn Cơ sở dữ liệu (IT3292E)** mà nhóm đã áp dụng thật vào sản phẩm OTAS chứ không dừng ở lý thuyết suông:
-> - **Chương 1–2 (Mô hình quan hệ & toàn vẹn):** 17 bảng rõ ràng, `CHECK` miền giá trị, đủ 3 chính sách `CASCADE / RESTRICT / SET NULL`, và các **Composite FK** khóa chặt BR10–BR11.
-> - **Chương 3 (Đại số quan hệ, SQL & View):** 42 query thuần gồm `LEFT JOIN` + `COUNT(cột)`, `NOT EXISTS` anti-join, CTE `WITH`, Window functions (`ROW_NUMBER`, `DENSE_RANK`), `FILTER`, `ON CONFLICT`, `RETURNING`, và view `v_student_leaderboard`.
+> Trước khi kết thúc, em xin chiếu một slide tổng hợp nhanh để đối chiếu **trọn bộ 8 chương đề cương môn Cơ sở dữ liệu (IT3292E / IT3290E)** mà nhóm đã áp dụng thật vào sản phẩm OTAS chứ không dừng ở lý thuyết suông:
+> - **Chương 1–2 (Mô hình quan hệ & toàn vẹn):** 17 bảng rõ ràng, `CHECK` miền giá trị, đủ 3 chính sách `CASCADE / RESTRICT / SET NULL`, và các **khóa ngoại ghép (Composite foreign keys)** khóa chặt BR10–BR11.
+> - **Chương 3 (Đại số quan hệ, SQL & View):** 42 query thuần gồm `LEFT JOIN` + `COUNT(cột)`, truy vấn con `NOT EXISTS`, CTE `WITH`, Window functions (`ROW_NUMBER`, `DENSE_RANK`), `FILTER`, `ON CONFLICT`, `RETURNING`, và view `v_student_leaderboard`.
 > - **Chương 4 (Thiết kế ER, FD & 3NF):** đi đủ cả hai hướng **Top-down** (Chen ERD 15 thực thể, 16 quan hệ, 2 cây kế thừa `overlapping` / `disjoint`) và **Bottom-up** (14/17 bảng đạt 3NF nghiêm ngặt, 3 ngoại lệ có lý do đánh đổi rõ ràng).
-> - **Chương 5–6 (Lưu trữ, Index & Xử lý truy vấn):** tận dụng B+-tree, so sánh Hash/GiST, Expression unique index `LOWER(username)`, composite index, cập nhật Catalog bằng `ANALYZE`, và phân tích trực tiếp `EXPLAIN ANALYZE` (`Seq Scan` → `Index/Bitmap Scan`, nhanh tới 160 lần; `NOT EXISTS` vs `LEFT JOIN`).
-> - **Chương 7 (Bảo mật & Trigger toàn vẹn):** tuân thủ thang chọn constraint trước trigger, 8 trigger ECA `BEFORE ... FOR EACH ROW` bằng PL/pgSQL, ẩn đáp án ngay trong SQL bằng `exam_mode` và băm mật khẩu bằng bcrypt.
-> - **Chương 8 (Giao dịch & Điều khiển đồng thời):** bọc giao dịch ACID cho các thao tác đa bước (`R1.Q5`, `R1.Q10–Q11`, `R2.Q4`/procedure) và kiểm chứng trực tiếp MVCC của PostgreSQL qua thí nghiệm 2 phiên `Read Committed` vs `Repeatable Read` ở Slide 36 dự phòng.
+> - **Chương 5–6 (Lưu trữ, Index & Xử lý truy vấn):** tận dụng B+-tree, so sánh Hash/GiST, Expression unique index `LOWER(username)`, composite index, cập nhật thống kê bảng bằng `ANALYZE`, và phân tích trực tiếp `EXPLAIN ANALYZE` (`Seq Scan` → `Index/Bitmap Scan`, nhanh tới 160 lần; `NOT EXISTS` vs `LEFT JOIN`).
+> - **Chương 7 (Bảo mật & Trigger toàn vẹn):** ưu tiên ràng buộc có sẵn (`PK`, `UQ`, `FK`, `CHECK`) trước khi viết trigger, 8 trigger `BEFORE ... FOR EACH ROW` bằng PL/pgSQL, ẩn đáp án ngay trong SQL bằng `exam_mode` và chỉ lưu `password_hash` (không lưu mật khẩu thô).
+> - **Chương 8 (Giao dịch & Điều khiển đồng thời):** bọc giao dịch ACID cho các thao tác nhiều bước (`R1.Q5`, `R1.Q10–Q11`, `R2.Q4`/procedure) và kiểm chứng trực tiếp MVCC của PostgreSQL qua thí nghiệm 2 phiên `Read Committed` vs `Repeatable Read` ở Slide 36 dự phòng.
 
 #### Slide 29 — Phân công nhóm & Cảm ơn
 > `[Slide 29]`
