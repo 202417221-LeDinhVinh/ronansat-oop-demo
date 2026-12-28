@@ -175,7 +175,7 @@ ORDER BY last_day DESC;
 
 ## 5. Kết luận chuẩn hoá
 
-**14 bảng đạt 3NF. Ba bảng `attempt_answers`, `test_attempts`, `questions` giữ dư thừa có chủ đích** (giống slide 13, slide 31 và báo cáo):
+**14 bảng đạt 3NF. Ba bảng `attempt_answers`, `test_attempts`, `questions` giữ dư thừa có chủ đích** (giống báo cáo):
 
 - Cả 17 bảng đều ở 1NF (thuộc tính nguyên tử, đa trị tách bảng).
 - 16 bảng đạt 2NF (không partial dependency trên PK ghép — kiểm chứng nặng nhất ở `test_questions`, `question_options`, `group_memberships`, `test_group_assignments`). Ngoại lệ duy nhất: `attempt_answers` (3.15) — `test_id` chỉ phụ thuộc một phần của candidate key `(attempt_id, question_id)` do vai trò đích của bốn composite FK.

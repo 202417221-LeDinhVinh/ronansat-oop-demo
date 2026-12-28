@@ -38,7 +38,7 @@ Cập nhật 27/12/2026 theo những gì đang có trong repo. Bảng này **tha
 | **File kiểm tra** | `demo/verification-checks.sql` | `demo/long-verification-checks.sql` | `demo/vi_test_demo.sql` |
 | **Việc khác** | Script sinh dữ liệu và dựng DB demo, app Next.js và Supabase, chạy demo app | Slide, báo cáo Word, thí nghiệm isolation level | |
 
-**ERD là việc chung của cả ba người.** Khi trình bày, mỗi người giải thích hình của phần mình: Long slide 8, Vĩnh slide 9, Vĩ slide 10.
+**ERD là việc chung của cả ba người.** Khi trình bày, mỗi người giải thích hình của phần mình: Long slide 7, Vĩnh slide 8, Vĩ slide 9.
 
 Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, trigger và function lớp học, script đo index và file kiểm tra của phần mình. Vĩ sửa R2.Q4, thêm procedure, trigger, view và file kiểm tra của phần chấm điểm.
 
@@ -66,13 +66,13 @@ Bản đầu của schema và R1–R4 do Vĩnh commit. Long thêm R3.Q8–Q13, t
 
 Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 
-| Người nói | Slide (bản 36 slide, 28/12) |
+| Người nói | Slide (bản 32 slide, 28/12) |
 | --- | --- |
-| Vĩnh | 1–3 mở đầu, bài toán & **demo sản phẩm trực tiếp** (từ PDF leak sang RonanSAT), 4–7 đối tượng/luồng/BR/sửa sau review 1, 9 ERD đề thi, 15–17 ngân hàng câu hỏi (42 query, **kỹ thuật SQL đặc sắc R1**, 5 trigger), 24 dữ liệu kiểm thử, 26 (2 dòng cuối) index R1.Q7, 28 đối chiếu đề cương IT3292E |
-| Vĩ | 10 ERD lượt thi, 13–14 các bảng và ràng buộc, 18 chấm điểm, 23 streak |
-| Long | 8 ERD lớp học, 11 ERD tổng quan, 12 từ ERD sang bảng, 19–22 lớp học và báo cáo lớp, 26 (6 dòng đầu) index |
-| Cả nhóm | 25 kiểm tra đúng sai (10/10 chặn, 9/9 kiểm tra), 27 demo SQL trực tiếp (Long & Vĩ; Vĩnh sẵn sàng R1 tùy chọn), 29 phân công |
-| Dự phòng | 30 đổi yêu cầu, 31 chuẩn hóa, 32 khóa của 17 bảng, 33 xếp hạng và báo cáo, 34 so sánh loại index, 35 cách đo index, 36 hai phiên cùng chạy. Chỉ mở khi cô hỏi |
+| Vĩnh | 1–3 mở đầu, bài toán & **demo sản phẩm trực tiếp** (từ PDF leak sang RonanSAT), 4–6 đối tượng/luồng/BR, 8 ERD đề thi, 14–16 ngân hàng câu hỏi (42 query, **kỹ thuật SQL đặc sắc R1**, 5 trigger), 23 dữ liệu kiểm thử, 25 (2 dòng cuối) index R1.Q7, 27 đối chiếu đề cương IT3292E |
+| Vĩ | 9 ERD lượt thi, 12–13 các bảng và ràng buộc, 17 chấm điểm, 22 streak |
+| Long | 7 ERD lớp học, 10 ERD tổng quan, 11 từ ERD sang bảng, 18–21 lớp học và báo cáo lớp, 25 (6 dòng đầu) index |
+| Cả nhóm | 24 kiểm tra đúng sai (10/10 chặn, 9/9 kiểm tra), 26 demo SQL trực tiếp (Long & Vĩ; Vĩnh sẵn sàng R1 tùy chọn), 28 phân công |
+| Dự phòng | 29 sửa sau góp ý lần 1, 30 đổi yêu cầu, 31 xếp hạng và báo cáo, 32 cách đo index. Chỉ mở khi cô hỏi |
 
 ### Khác gì so với bản phân công cũ
 
@@ -83,7 +83,7 @@ Slide và báo cáo: [docs/final-report](../docs/final-report/README.md).
 | Trigger tự chấm điểm và trigger cập nhật streak | Không có. Chấm điểm bằng R2.Q4 hoặc procedure `submit_and_grade_attempt`, streak tính bằng R4.Q1 |
 | Bảng `user_streaks`, view `v_student_leaderboard` | Đã bỏ bảng `user_streaks`. View có ở `vi_attempts_scoring.sql` (`v_student_leaderboard`, kết quả giống R4.Q3) |
 | Vĩnh viết toàn bộ trigger và function | Mỗi người có file riêng trong `functions-triggers/` |
-| Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Long nói phần ánh xạ ER, lớp học, báo cáo lớp và đo index. Chuẩn hóa chuyển xuống slide dự phòng |
+| Long nói phần chuẩn hóa, Vĩ nói phần ánh xạ ER | Long nói phần ánh xạ ER, lớp học, báo cáo lớp và đo index. Chuẩn hóa chỉ còn trong báo cáo |
 
 File `docs/v3/TEAM-SPLIT-5-MEMBERS.md` là phân công của môn OOP, không áp dụng cho Database Lab.
 
